@@ -1,0 +1,187 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\AnnouncementRequest;
+use App\Models\Announcement;
+use App\Models\Department;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\View\View;
+
+class AnnouncementController extends Controller
+{
+    /**
+     * Display the internal notice board feed.
+     */
+    public function index(Request $request): View
+    {
+        $category = trim((string) $request->query('category', ''));
+        $search = trim((string) $request->query('q', ''));
+
+        $announcements = Announcement::query()
+            ->with(['author:id,name,role', 'department:id,name,code'])
+            ->withCount('comments')
+            ->active()
+            ->when($category !== '', fn (Builder $q): Builder => $q->where('category', $category))
+            ->when($search !== '', function (Builder $q) use ($search): void {
+                $pattern = '%'.mb_strtolower($search).'%';
+                $q->where(function (Builder $sub) use ($pattern): void {
+                    $sub->whereRaw('LOWER(title) LIKE ?', [$pattern])
+                        ->orWhereRaw('LOWER(body) LIKE ?', [$pattern]);
+                });
+            })
+            ->pinnedFirst()
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('announcements.index', [
+            'announcements' => $announcements,
+            'selectedCategory' => $category,
+            'search' => $search,
+        ]);
+    }
+
+    /**
+     * Show the form for creating a new announcement.
+     */
+    public function create(): View
+    {
+        return view('announcements.create', [
+            'departments' => Department::query()->orderBy('name')->get(),
+        ]);
+    }
+
+    /**
+     * Store a newly posted announcement.
+     */
+    public function store(AnnouncementRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+        $user = $request->user();
+
+        $announcement = Announcement::query()->create([
+            'user_id' => $user->id,
+            'department_id' => $validated['department_id'] ?? null,
+            'title' => $validated['title'],
+            'category' => $validated['category'],
+            'body' => $validated['body'],
+            'is_pinned' => $user->isManagerOrAdmin() && $request->boolean('is_pinned'),
+            'published_at' => now(),
+            'expires_at' => $validated['expires_at'] ?? null,
+        ]);
+
+        Log::channel('teamboard')->info('Announcement published', [
+            'announcement_id' => $announcement->id,
+            'user_id' => $user->id,
+        ]);
+
+        return redirect()->route('announcements.show', $announcement)
+            ->with('status', 'Announcement posted to the notice board.');
+    }
+
+    /**
+     * Display a single announcement and its comments.
+     */
+    public function show(Announcement $announcement): View
+    {
+        $announcement->load(['author:id,name,job_title', 'department:id,name,code', 'comments.author:id,name']);
+
+        return view('announcements.show', ['announcement' => $announcement]);
+    }
+
+    /**
+     * Show the form for editing an announcement.
+     */
+    public function edit(Request $request, Announcement $announcement): View
+    {
+        $user = $request->user();
+
+        if ($user === null || (! $user->isManagerOrAdmin() && $user->id !== $announcement->user_id)) {
+            abort(403);
+        }
+
+        return view('announcements.edit', [
+            'announcement' => $announcement,
+            'departments' => Department::query()->orderBy('name')->get(),
+        ]);
+    }
+
+    /**
+     * Update an existing announcement.
+     */
+    public function update(AnnouncementRequest $request, Announcement $announcement): RedirectResponse
+    {
+        $user = $request->user();
+
+        if ($user === null || (! $user->isManagerOrAdmin() && $user->id !== $announcement->user_id)) {
+            abort(403);
+        }
+
+        $validated = $request->validated();
+
+        $announcement->update([
+            'department_id' => $validated['department_id'] ?? null,
+            'title' => $validated['title'],
+            'category' => $validated['category'],
+            'body' => $validated['body'],
+            'is_pinned' => $user->isManagerOrAdmin() ? $request->boolean('is_pinned') : $announcement->is_pinned,
+            'expires_at' => $validated['expires_at'] ?? null,
+        ]);
+
+        return redirect()->route('announcements.show', $announcement)
+            ->with('status', 'Announcement updated.');
+    }
+
+    /**
+     * Delete an announcement.
+     */
+    public function destroy(Request $request, Announcement $announcement): RedirectResponse
+    {
+        $user = $request->user();
+
+        if ($user === null || (! $user->isManagerOrAdmin() && $user->id !== $announcement->user_id)) {
+            abort(403);
+        }
+
+        $announcement->delete();
+
+        return redirect()->route('announcements.index')
+            ->with('status', 'Announcement deleted.');
+    }
+
+    /**
+     * Store a comment on an announcement (supports both form POST and AJAX fetch with X-CSRF-TOKEN).
+     */
+    public function storeComment(Request $request, Announcement $announcement): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validate([
+            'body' => ['required', 'string', 'min:2', 'max:1000'],
+        ]);
+
+        $comment = $announcement->comments()->create([
+            'user_id' => $request->user()->id,
+            'body' => $validated['body'],
+        ]);
+
+        $comment->load('author:id,name');
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'message' => 'Comment added.',
+                'comment' => [
+                    'id' => $comment->id,
+                    'body' => $comment->body,
+                    'author' => $comment->author?->name,
+                    'created_at' => $comment->created_at?->diffForHumans(),
+                ],
+            ], 201);
+        }
+
+        return redirect()->route('announcements.show', $announcement)
+            ->with('status', 'Comment posted.');
+    }
+}
