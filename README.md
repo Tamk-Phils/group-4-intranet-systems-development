@@ -63,6 +63,48 @@
 
 ---
 
+## Vercel Deployment Preparation
+
+This repository includes a FrankenPHP container setup (`Dockerfile`, `Caddyfile`, and `vercel.json`) for Vercel's Container runtime. The image builds the Vite assets and serves Laravel from `public/`; it does not include `.env` or local credentials.
+
+Before deploying:
+
+1. Import this GitHub repository into Vercel with the project root set to the repository root. Vercel's Container runtime is currently in beta.
+2. Set these Production and Preview environment variables in Vercel:
+   ```dotenv
+   APP_ENV=production
+   APP_DEBUG=false
+   APP_KEY=base64:<generated Laravel key>
+   APP_URL=https://<your-vercel-domain>
+   LOG_CHANNEL=stderr
+   DB_CONNECTION=pgsql
+   DB_HOST=<Supabase session-pooler host>
+   DB_PORT=5432
+   DB_DATABASE=postgres
+   DB_USERNAME=postgres.<project_ref>
+   DB_PASSWORD=<database password>
+   DB_SSLMODE=require
+   SESSION_DRIVER=database
+   CACHE_STORE=database
+   QUEUE_CONNECTION=database
+   SUPABASE_URL=https://<project_ref>.supabase.co
+   SUPABASE_ANON_KEY=<publishable-or-anon-key>
+   SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
+   SUPABASE_STORAGE_BUCKET=teamboard-documents
+   ```
+   Generate `APP_KEY` once with `php artisan key:generate --show`; use a distinct stable key per Vercel environment and never commit it.
+3. Apply migrations against the production database as a release step, not during container startup:
+   ```bash
+   php artisan migrate --force
+   ```
+4. Configure persistent document storage before enabling production uploads. `DocumentController` currently stores and downloads files from Laravel's local disk; Vercel container files are ephemeral and not shared across instances. Supabase mirroring is currently only a secondary copy, not the source used by downloads. Upload and download storage must be switched to Supabase Storage (or another object store) before this feature is production-ready.
+5. Keep sessions and cache on the shared database (or configure a shared Redis service). Do not use SQLite or file-based storage in Vercel containers.
+6. Deploy with Vercel Git integration or `vercel deploy --prod` after linking the project. Verify the public landing page, sign-in flow, and `/up` health endpoint.
+
+The Vercel PHP community runtime is archived; this project uses the currently documented container approach instead. See Vercel's [Laravel Docker deployment guide](https://vercel.com/kb/guide/laravel-php-with-docker) for runtime details and platform limits.
+
+---
+
 ## Group 4 Contributor Guide (5-Member Division)
 
 To avoid merge conflicts, **Member 1** maintains `main` and core files, while **Members 2–5** each work on their own branch and isolated files before opening a Pull Request to `main`:

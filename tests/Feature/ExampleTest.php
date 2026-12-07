@@ -10,9 +10,13 @@ class ExampleTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_root_redirects_guests_to_login_and_staff_to_dashboard(): void
+    public function test_root_shows_landing_page_to_guests_and_redirects_staff_to_dashboard(): void
     {
-        $this->get('/')->assertRedirect(route('login'));
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Employee')
+            ->assertSee('System')
+            ->assertSee('Enter the intranet');
 
         $user = User::factory()->create();
 
