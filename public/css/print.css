@@ -1,0 +1,53 @@
+@media print {
+  /* Hide navigation, sidebars, forms, and interactive buttons when printing */
+  nav,
+  header,
+  footer,
+  aside,
+  .sidebar,
+  .navbar,
+  .no-print,
+  button,
+  form,
+  [role="navigation"] {
+    display: none !important;
+  }
+
+  /* Clean high-contrast page layout */
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 12pt;
+    line-height: 1.5;
+    margin: 0;
+    padding: 0;
+  }
+
+  main,
+  .container,
+  .content {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  /* Keep cards, notices, and table rows from splitting awkwardly across pages */
+  article,
+  .card,
+  .notice-card,
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border: 1px solid #cccccc !important;
+    box-shadow: none !important;
+  }
+
+  /* Show full URLs next to external links on paper */
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 9pt;
+    color: #444444;
+  }
+}
