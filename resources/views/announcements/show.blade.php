@@ -25,6 +25,15 @@
     <div class="no-print" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
         <button type="button" onclick="window.print()" class="tb-btn tb-btn-secondary">Print Notice</button>
         <a href="{{ route('announcements.index') }}" class="tb-btn tb-btn-secondary">&larr; Notice Board</a>
+        @if (auth()->user()->isManagerOrAdmin())
+            <form method="POST" action="{{ route('announcements.pin', $announcement) }}">
+                @csrf
+                @method('PATCH')
+                <button type="submit" class="tb-btn tb-btn-secondary">
+                    {{ $announcement->is_pinned ? 'Unpin' : 'Pin to Top' }}
+                </button>
+            </form>
+        @endif
         @if (auth()->user()->isManagerOrAdmin() || auth()->id() === $announcement->user_id)
             <a href="{{ route('announcements.edit', $announcement) }}" class="tb-btn tb-btn-primary">Edit</a>
             <form method="POST" action="{{ route('announcements.destroy', $announcement) }}" onsubmit="return confirm('Delete this announcement?');">
@@ -58,8 +67,17 @@
     <div id="comments-list">
         @forelse ($announcement->comments as $comment)
             <div class="tb-card card" style="margin-bottom: 0.75rem;">
-                <div class="tb-muted" style="margin-bottom: 0.3rem;">
-                    <strong style="color:var(--tb-ink);">{{ $comment->author?->name ?? 'Staff' }}</strong> &middot; {{ $comment->created_at?->diffForHumans() }}
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom: 0.3rem;">
+                    <div class="tb-muted">
+                        <strong style="color:var(--tb-ink);">{{ $comment->author?->name ?? 'Staff' }}</strong> &middot; {{ $comment->created_at?->diffForHumans() }}
+                    </div>
+                    @if (auth()->user()->isManagerOrAdmin() || auth()->id() === $comment->user_id)
+                        <form method="POST" action="{{ route('announcements.comments.destroy', [$announcement, $comment]) }}" class="no-print" onsubmit="return confirm('Remove this comment?');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="tb-btn tb-btn-secondary tb-btn-sm">Delete</button>
+                        </form>
+                    @endif
                 </div>
                 <p style="margin:0;">{{ $comment->body }}</p>
             </div>

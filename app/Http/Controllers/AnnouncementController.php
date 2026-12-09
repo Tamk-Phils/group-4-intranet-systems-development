@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AnnouncementRequest;
 use App\Models\Announcement;
+use App\Models\AnnouncementComment;
 use App\Models\Department;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -21,12 +22,14 @@ class AnnouncementController extends Controller
     {
         $category = trim((string) $request->query('category', ''));
         $search = trim((string) $request->query('q', ''));
+        $departmentId = $request->query('department_id');
 
         $announcements = Announcement::query()
             ->with(['author:id,name,role', 'department:id,name,code'])
             ->withCount('comments')
             ->active()
             ->when($category !== '', fn (Builder $q): Builder => $q->where('category', $category))
+            ->when(filled($departmentId), fn (Builder $q): Builder => $q->where('department_id', (int) $departmentId))
             ->when($search !== '', function (Builder $q) use ($search): void {
                 $pattern = '%'.mb_strtolower($search).'%';
                 $q->where(function (Builder $sub) use ($pattern): void {
@@ -40,7 +43,9 @@ class AnnouncementController extends Controller
 
         return view('announcements.index', [
             'announcements' => $announcements,
+            'departments' => Department::query()->orderBy('name')->get(),
             'selectedCategory' => $category,
+            'selectedDepartment' => $departmentId,
             'search' => $search,
         ]);
     }
@@ -183,5 +188,40 @@ class AnnouncementController extends Controller
 
         return redirect()->route('announcements.show', $announcement)
             ->with('status', 'Comment posted.');
+    }
+
+    /**
+     * Toggle the pinned status of an announcement (Managers & Admins only).
+     */
+    public function togglePin(Request $request, Announcement $announcement): RedirectResponse
+    {
+        if (! $request->user()?->isManagerOrAdmin()) {
+            abort(403);
+        }
+
+        $announcement->update(['is_pinned' => ! $announcement->is_pinned]);
+
+        return back()->with('status', $announcement->is_pinned ? 'Announcement pinned to top.' : 'Announcement unpinned.');
+    }
+
+    /**
+     * Delete a comment (author or Manager/Admin only).
+     */
+    public function destroyComment(Request $request, Announcement $announcement, AnnouncementComment $comment): RedirectResponse
+    {
+        if ($comment->announcement_id !== $announcement->id) {
+            abort(404);
+        }
+
+        $user = $request->user();
+
+        if ($user === null || (! $user->isManagerOrAdmin() && $user->id !== $comment->user_id)) {
+            abort(403);
+        }
+
+        $comment->delete();
+
+        return redirect()->route('announcements.show', $announcement)
+            ->with('status', 'Comment removed.');
     }
 }

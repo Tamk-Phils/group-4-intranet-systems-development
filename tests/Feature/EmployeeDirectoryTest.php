@@ -69,6 +69,22 @@ class EmployeeDirectoryTest extends TestCase
             'email' => 'newhire@teamboard.local',
             'role' => 'employee',
         ]);
+
+        $fin = Department::query()->where('code', 'FIN')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->put(route('departments.update', $fin), [
+                'name' => 'Finance & Audit',
+                'code' => 'fina',
+                'head_name' => 'Grace',
+            ])
+            ->assertRedirect(route('departments.index'));
+
+        $this->assertDatabaseHas('departments', [
+            'id' => $fin->id,
+            'name' => 'Finance & Audit',
+            'code' => 'FINA',
+        ]);
     }
 
     public function test_employee_can_edit_own_profile_but_not_others(): void

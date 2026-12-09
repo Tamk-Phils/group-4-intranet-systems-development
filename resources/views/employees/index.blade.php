@@ -20,7 +20,7 @@
             <input id="q" name="q" type="search" value="{{ $search }}" class="tb-input" placeholder="e.g. Analyst or admin@teamboard.local">
         </div>
 
-        <div style="flex: 1; min-width: 190px;">
+        <div style="flex: 1; min-width: 170px;">
             <label for="department_id" class="tb-label">Department</label>
             <select id="department_id" name="department_id" class="tb-select">
                 <option value="">All Departments</option>
@@ -28,6 +28,16 @@
                     <option value="{{ $department->id }}" @selected((string) $selectedDepartment === (string) $department->id)>
                         {{ $department->name }} ({{ $department->code }})
                     </option>
+                @endforeach
+            </select>
+        </div>
+
+        <div style="flex: 1; min-width: 140px;">
+            <label for="role" class="tb-label">Role</label>
+            <select id="role" name="role" class="tb-select">
+                <option value="">All Roles</option>
+                @foreach (['admin', 'manager', 'employee'] as $roleOption)
+                    <option value="{{ $roleOption }}" @selected($selectedRole === $roleOption)>{{ ucfirst($roleOption) }}</option>
                 @endforeach
             </select>
         </div>
@@ -45,7 +55,7 @@
             <tr>
                 <th>Employee</th>
                 <th>Department</th>
-                <th>Job Title</th>
+                <th>Role &amp; Title</th>
                 <th>Contact &amp; Office</th>
                 <th>Status</th>
                 <th>Actions</th>
@@ -80,7 +90,10 @@
                             <span class="tb-muted">Unassigned</span>
                         @endif
                     </td>
-                    <td>{{ $employee->job_title ?? '—' }}</td>
+                    <td>
+                        <span class="tb-badge {{ $employee->role === 'admin' ? 'tb-badge-amber' : 'tb-badge-blue' }}">{{ ucfirst($employee->role) }}</span>
+                        <div style="font-size:0.86rem; margin-top:0.25rem;">{{ $employee->job_title ?? '—' }}</div>
+                    </td>
                     <td>
                         <div style="font-size:0.88rem;">{{ $employee->phone ?? '—' }}</div>
                         <div class="tb-muted" style="font-size:0.79rem;">{{ $employee->office_location ?? '' }}</div>

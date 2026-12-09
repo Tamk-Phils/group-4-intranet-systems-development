@@ -23,6 +23,7 @@ class EmployeeController extends Controller
     {
         $search = trim((string) $request->query('q', ''));
         $departmentId = $request->query('department_id');
+        $role = trim((string) $request->query('role', ''));
 
         $employees = User::query()
             ->with('department')
@@ -36,6 +37,9 @@ class EmployeeController extends Controller
             })
             ->when(filled($departmentId), function (Builder $query) use ($departmentId): void {
                 $query->where('department_id', (int) $departmentId);
+            })
+            ->when($role !== '', function (Builder $query) use ($role): void {
+                $query->where('role', $role);
             })
             ->orderByDesc('is_active')
             ->orderBy('name')
@@ -51,6 +55,7 @@ class EmployeeController extends Controller
             'departments' => Department::query()->orderBy('name')->get(),
             'search' => $search,
             'selectedDepartment' => $departmentId,
+            'selectedRole' => $role,
         ]);
     }
 

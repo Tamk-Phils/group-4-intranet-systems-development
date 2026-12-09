@@ -64,4 +64,28 @@ class AnnouncementBoardTest extends TestCase
 
         $this->assertDatabaseHas('announcements', ['id' => $announcement->id]);
     }
+
+    public function test_manager_can_pin_announcement_and_author_can_delete_comment(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $employee = User::factory()->create(['role' => 'employee']);
+        $announcement = Announcement::factory()->create(['is_pinned' => false]);
+
+        $this->actingAs($manager)
+            ->patch(route('announcements.pin', $announcement))
+            ->assertRedirect();
+
+        $this->assertTrue($announcement->fresh()->is_pinned);
+
+        $comment = $announcement->comments()->create([
+            'user_id' => $employee->id,
+            'body' => 'Temporary comment',
+        ]);
+
+        $this->actingAs($employee)
+            ->delete(route('announcements.comments.destroy', [$announcement, $comment]))
+            ->assertRedirect(route('announcements.show', $announcement));
+
+        $this->assertDatabaseMissing('announcement_comments', ['id' => $comment->id]);
+    }
 }

@@ -6,7 +6,7 @@
 <div class="tb-page-header">
     <div>
         <h1 class="tb-page-title">Shared Documents</h1>
-        <p class="tb-page-subtitle">Department-scoped policies, handbooks, templates, and official reports.</p>
+        <p class="tb-page-subtitle">Upload, preview, and share policies, handbooks, templates, and department reports.</p>
     </div>
 </div>
 
@@ -14,16 +14,27 @@
     <div>
         <div class="tb-card" style="margin-bottom: 1rem;">
             <form method="GET" action="{{ route('documents.index') }}" style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:end;">
-                <div style="flex:2; min-width:180px;">
+                <div style="flex:2; min-width:170px;">
                     <label for="q" class="tb-label">Search Documents</label>
                     <input id="q" name="q" type="search" value="{{ $search }}" class="tb-input" placeholder="Title or filename...">
                 </div>
-                <div style="flex:1; min-width:140px;">
+                <div style="flex:1; min-width:130px;">
                     <label for="category" class="tb-label">Category</label>
                     <select id="category" name="category" class="tb-select">
                         <option value="">All</option>
                         @foreach (['policy', 'handbook', 'template', 'report', 'other'] as $cat)
                             <option value="{{ $cat }}" @selected($selectedCategory === $cat)>{{ ucfirst($cat) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div style="flex:1; min-width:140px;">
+                    <label for="filter_department_id" class="tb-label">Department</label>
+                    <select id="filter_department_id" name="department_id" class="tb-select">
+                        <option value="">All Departments</option>
+                        @foreach ($departments as $department)
+                            <option value="{{ $department->id }}" @selected((string) $selectedDepartment === (string) $department->id)>
+                                {{ $department->name }} ({{ $department->code }})
+                            </option>
                         @endforeach
                     </select>
                 </div>
@@ -39,7 +50,7 @@
                 <thead>
                     <tr>
                         <th>Document</th>
-                        <th>Access Scope</th>
+                        <th>Department &amp; Access</th>
                         <th>Size</th>
                         <th>Downloads</th>
                         <th>Actions</th>
@@ -66,20 +77,28 @@
                                 </div>
                             </td>
                             <td>
-                                @if (! $document->is_public_to_staff)
-                                    <span class="tb-badge tb-badge-red">Private (Owner/Admin)</span>
-                                @elseif ($document->department)
-                                    <span class="tb-badge tb-badge-indigo">{{ $document->department->code }} Only</span>
-                                @else
-                                    <span class="tb-badge tb-badge-teal">All Staff</span>
-                                @endif
+                                <div style="display:flex; flex-direction:column; gap:0.3rem; align-items:flex-start;">
+                                    @if ($document->department)
+                                        <span class="tb-badge tb-badge-indigo">{{ $document->department->code }}</span>
+                                    @endif
+
+                                    @if ($document->is_public_to_staff)
+                                        <span class="tb-badge tb-badge-teal">All Staff</span>
+                                    @elseif ($document->department)
+                                        <span class="tb-badge tb-badge-amber">{{ $document->department->code }} Only</span>
+                                    @else
+                                        <span class="tb-badge tb-badge-red">Private (Owner/Admin)</span>
+                                    @endif
+                                </div>
                             </td>
                             <td>{{ $document->formattedSize() }}</td>
                             <td><span class="tb-badge">{{ $document->download_count }}</span></td>
                             <td>
-                                <div style="display:flex; gap:0.4rem;">
-                                    <a href="{{ route('documents.download', $document) }}" class="tb-btn tb-btn-secondary tb-btn-sm">Download</a>
+                                <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                                    <a href="{{ route('documents.preview', $document) }}" target="_blank" rel="noopener" class="tb-btn tb-btn-secondary tb-btn-sm">Preview</a>
+                                    <a href="{{ route('documents.download', $document) }}" class="tb-btn tb-btn-primary tb-btn-sm">Download</a>
                                     @if (auth()->user()->isAdmin() || auth()->id() === $document->user_id)
+                                        <a href="{{ route('documents.edit', $document) }}" class="tb-btn tb-btn-secondary tb-btn-sm">Edit</a>
                                         <form method="POST" action="{{ route('documents.destroy', $document) }}" onsubmit="return confirm('Delete this document?');">
                                             @csrf
                                             @method('DELETE')
@@ -127,9 +146,9 @@
                     </select>
                 </div>
                 <div class="tb-form-group">
-                    <label for="doc-department" class="tb-label">Department Scope</label>
+                    <label for="doc-department" class="tb-label">Department</label>
                     <select id="doc-department" name="department_id" class="tb-select">
-                        <option value="">All Staff</option>
+                        <option value="">General / All</option>
                         @foreach ($departments as $department)
                             <option value="{{ $department->id }}" @selected(old('department_id') == $department->id)>
                                 {{ $department->name }}
@@ -140,16 +159,17 @@
             </div>
 
             <div class="tb-form-group">
-                <label for="doc-description" class="tb-label">Description (Optional)</label>
-                <textarea id="doc-description" name="description" rows="2" class="tb-textarea">{{ old('description') }}</textarea>
+                <label for="doc-access-scope" class="tb-label">Who Can View &amp; Download</label>
+                <select id="doc-access-scope" name="access_scope" class="tb-select" required>
+                    <option value="all_staff" @selected(old('access_scope', 'all_staff') === 'all_staff')>All Staff (Public within Intranet)</option>
+                    <option value="department_only" @selected(old('access_scope') === 'department_only')>Department Only (Restricted to selected department)</option>
+                    <option value="private" @selected(old('access_scope') === 'private')>Private (Uploader &amp; Admins only)</option>
+                </select>
             </div>
 
             <div class="tb-form-group">
-                <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.86rem;">
-                    <input type="hidden" name="is_public_to_staff" value="0">
-                    <input type="checkbox" name="is_public_to_staff" value="1" @checked(old('is_public_to_staff', true))>
-                    Visible to staff in selected scope
-                </label>
+                <label for="doc-description" class="tb-label">Description (Optional)</label>
+                <textarea id="doc-description" name="description" rows="2" class="tb-textarea">{{ old('description') }}</textarea>
             </div>
 
             <div class="tb-form-group">

@@ -20,7 +20,7 @@
                     <th>Head</th>
                     <th>Staff</th>
                     @if (auth()->user()->isAdmin())
-                        <th>Action</th>
+                        <th>Actions</th>
                     @endif
                 </tr>
             </thead>
@@ -35,14 +35,21 @@
                             @endif
                         </td>
                         <td>{{ $department->head_name ?? '—' }}</td>
-                        <td><span class="tb-badge tb-badge-teal">{{ $department->employees_count }}</span></td>
+                        <td>
+                            <a href="{{ route('employees.index', ['department_id' => $department->id]) }}" class="tb-badge tb-badge-teal" style="text-decoration:none;">
+                                {{ $department->employees_count }} staff &rarr;
+                            </a>
+                        </td>
                         @if (auth()->user()->isAdmin())
                             <td>
-                                <form method="POST" action="{{ route('departments.destroy', $department) }}" onsubmit="return confirm('Delete this department?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="tb-btn tb-btn-danger tb-btn-sm">Delete</button>
-                                </form>
+                                <div style="display:flex; gap:0.35rem;">
+                                    <a href="{{ route('departments.edit', $department) }}" class="tb-btn tb-btn-secondary tb-btn-sm">Edit</a>
+                                    <form method="POST" action="{{ route('departments.destroy', $department) }}" onsubmit="return confirm('Delete this department?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="tb-btn tb-btn-danger tb-btn-sm">Delete</button>
+                                    </form>
+                                </div>
                             </td>
                         @endif
                     </tr>

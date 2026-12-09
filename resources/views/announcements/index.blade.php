@@ -26,12 +26,23 @@
             <label for="q" class="tb-label">Search Notices</label>
             <input id="q" name="q" type="search" value="{{ $search }}" class="tb-input" placeholder="Search title or content...">
         </div>
-        <div style="flex:1; min-width:180px;">
+        <div style="flex:1; min-width:160px;">
             <label for="category" class="tb-label">Category</label>
             <select id="category" name="category" class="tb-select">
                 <option value="">All Categories</option>
                 @foreach (['general', 'urgent', 'policy', 'event', 'it'] as $cat)
                     <option value="{{ $cat }}" @selected($selectedCategory === $cat)>{{ ucfirst($cat) }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div style="flex:1; min-width:160px;">
+            <label for="department_id" class="tb-label">Department</label>
+            <select id="department_id" name="department_id" class="tb-select">
+                <option value="">All Departments</option>
+                @foreach ($departments as $department)
+                    <option value="{{ $department->id }}" @selected((string) $selectedDepartment === (string) $department->id)>
+                        {{ $department->name }} ({{ $department->code }})
+                    </option>
                 @endforeach
             </select>
         </div>

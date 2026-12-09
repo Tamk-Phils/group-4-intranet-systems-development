@@ -78,6 +78,13 @@ class Document extends Model
     /**
      * Scope documents to those the given user is permitted to view.
      *
+     * Rules:
+     * - Admins see all documents.
+     * - Uploaders always see their own documents.
+     * - Public-to-staff documents (`is_public_to_staff = true`) are visible to all staff (department_id is informational).
+     * - Restricted documents (`is_public_to_staff = false`) with a `department_id` are visible only to that department's staff.
+     * - Restricted documents with `department_id = null` are private to the uploader and admins.
+     *
      * @param  Builder<Document>  $query
      * @return Builder<Document>
      */
@@ -89,16 +96,14 @@ class Document extends Model
 
         return $query->where(function (Builder $visibility) use ($user): void {
             $visibility->where('user_id', $user->id)
-                ->orWhere(function (Builder $shared) use ($user): void {
-                    $shared->where('is_public_to_staff', true)
-                        ->where(function (Builder $dept) use ($user): void {
-                            $dept->whereNull('department_id');
+                ->orWhere('is_public_to_staff', true);
 
-                            if ($user->department_id !== null) {
-                                $dept->orWhere('department_id', $user->department_id);
-                            }
-                        });
+            if ($user->department_id !== null) {
+                $visibility->orWhere(function (Builder $deptOnly) use ($user): void {
+                    $deptOnly->where('is_public_to_staff', false)
+                        ->where('department_id', $user->department_id);
                 });
+            }
         });
     }
 
@@ -107,14 +112,26 @@ class Document extends Model
      */
     public function isAccessibleBy(User $user): bool
     {
-        if ($user->isAdmin() || $this->user_id === $user->id) {
+        if ($user->isAdmin() || $this->user_id === $user->id || $this->is_public_to_staff) {
             return true;
         }
 
-        if (! $this->is_public_to_staff) {
-            return false;
+        return $this->department_id !== null && $this->department_id === $user->department_id;
+    }
+
+    /**
+     * Return a human-readable access scope label for this document.
+     */
+    public function accessLabel(): string
+    {
+        if ($this->is_public_to_staff) {
+            return 'All Staff';
         }
 
-        return $this->department_id === null || $this->department_id === $user->department_id;
+        if ($this->department) {
+            return $this->department->code.' Only';
+        }
+
+        return 'Private (Owner & Admin)';
     }
 }
