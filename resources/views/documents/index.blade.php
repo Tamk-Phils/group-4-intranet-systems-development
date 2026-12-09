@@ -78,6 +78,12 @@
                             </td>
                             <td>
                                 <div style="display:flex; flex-direction:column; gap:0.3rem; align-items:flex-start;">
+                                    @if ($document->approval_status === 'pending')
+                                        <span class="tb-badge tb-badge-amber">Pending Approval</span>
+                                    @elseif ($document->approval_status === 'rejected')
+                                        <span class="tb-badge tb-badge-red">Declined</span>
+                                    @endif
+
                                     @if ($document->department)
                                         <span class="tb-badge tb-badge-indigo">{{ $document->department->code }}</span>
                                     @endif
@@ -95,6 +101,12 @@
                             <td><span class="tb-badge">{{ $document->download_count }}</span></td>
                             <td>
                                 <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                                    @if (auth()->user()->isAdmin() && $document->approval_status !== 'approved')
+                                        <form method="POST" action="{{ route('admin.documents.approve', $document) }}">
+                                            @csrf
+                                            <button type="submit" class="tb-btn tb-btn-primary tb-btn-sm">Approve</button>
+                                        </form>
+                                    @endif
                                     <a href="{{ route('documents.preview', $document) }}" target="_blank" rel="noopener" class="tb-btn tb-btn-secondary tb-btn-sm">Preview</a>
                                     <a href="{{ route('documents.download', $document) }}" class="tb-btn tb-btn-primary tb-btn-sm">Download</a>
                                     @if (auth()->user()->isAdmin() || auth()->id() === $document->user_id)

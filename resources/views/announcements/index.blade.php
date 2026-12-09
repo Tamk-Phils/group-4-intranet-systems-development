@@ -59,6 +59,11 @@
             <div style="display:flex; justify-content:space-between; align-items:start; gap:1rem; flex-wrap:wrap;">
                 <div style="flex:1; min-width:240px;">
                     <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.45rem;">
+                        @if ($announcement->approval_status === 'pending')
+                            <span class="tb-badge tb-badge-amber">Pending Admin Approval</span>
+                        @elseif ($announcement->approval_status === 'rejected')
+                            <span class="tb-badge tb-badge-red">Declined</span>
+                        @endif
                         @if ($announcement->is_pinned)
                             <span class="tb-badge tb-badge-amber">Pinned</span>
                         @endif

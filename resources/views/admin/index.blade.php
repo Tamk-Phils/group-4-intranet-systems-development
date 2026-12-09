@@ -1,0 +1,315 @@
+@extends('layouts.app')
+
+@section('title', 'Admin Control Center — TeamBoard')
+
+@section('content')
+<div id="admin-control-center" data-live-url="{{ route('admin.live') }}">
+    <section class="tb-hero-banner" aria-label="Administrator control center">
+        <div>
+            <div class="tb-hero-kicker">
+                <span class="tb-dot" style="color:#4ade80;"></span>
+                <span>Live Real-Time Sync &middot; Last updated <span id="admin-last-sync">{{ $snapshot['timestamp'] }}</span></span>
+            </div>
+            <h1 class="tb-hero-title">Admin Control Center</h1>
+            <p class="tb-hero-sub">
+                Approve staff registrations, moderate notices and documents, govern roles, run backups, and monitor live audit logs.
+            </p>
+        </div>
+
+        <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+            <button id="admin-refresh-btn" type="button" class="tb-btn tb-btn-light">Refresh Live Data</button>
+            <a href="{{ route('employees.create') }}" class="tb-btn tb-btn-ghost-light">+ Add Staff Member</a>
+        </div>
+    </section>
+
+    <div id="admin-live-toast" class="tb-alert tb-alert-success" style="display:none;" role="status">
+        <span id="admin-live-toast-text"></span>
+        <button type="button" class="tb-alert-close" aria-label="Dismiss notification">&times;</button>
+    </div>
+
+    <section class="tb-grid tb-grid-4" style="margin-bottom: 1.35rem;" aria-label="Live administrator metrics">
+        <div class="tb-card tb-stat-card">
+            <div>
+                <span class="tb-muted">Pending Approvals</span>
+                <p id="kpi-total-pending" class="tb-stat-num">{{ $snapshot['counts']['total_pending'] }}</p>
+                <span class="tb-muted" style="font-size:0.78rem;">Users, notices &amp; files</span>
+            </div>
+            <span class="tb-stat-icon tb-stat-icon-amber" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </span>
+        </div>
+
+        <div class="tb-card tb-stat-card">
+            <div>
+                <span class="tb-muted">Active Staff</span>
+                <p id="kpi-active-users" class="tb-stat-num">{{ $snapshot['counts']['active_users'] }}</p>
+                <span class="tb-muted" style="font-size:0.78rem;">of {{ $snapshot['counts']['total_users'] }} total accounts</span>
+            </div>
+            <span class="tb-stat-icon tb-stat-icon-teal" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            </span>
+        </div>
+
+        <div class="tb-card tb-stat-card">
+            <div>
+                <span class="tb-muted">Published Notices</span>
+                <p id="kpi-approved-notices" class="tb-stat-num">{{ $snapshot['counts']['approved_announcements'] }}</p>
+                <span class="tb-muted" style="font-size:0.78rem;">Approved on Notice Board</span>
+            </div>
+            <span class="tb-stat-icon tb-stat-icon-indigo" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg>
+            </span>
+        </div>
+
+        <div class="tb-card tb-stat-card">
+            <div>
+                <span class="tb-muted">Document Downloads</span>
+                <p id="kpi-total-downloads" class="tb-stat-num">{{ $snapshot['counts']['total_downloads'] }}</p>
+                <span class="tb-muted" style="font-size:0.78rem;"><span id="kpi-approved-docs">{{ $snapshot['counts']['approved_documents'] }}</span> approved files</span>
+            </div>
+            <span class="tb-stat-icon tb-stat-icon-emerald" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </span>
+        </div>
+    </section>
+
+    {{-- Approval Queues --}}
+    <div class="tb-grid tb-grid-2" style="margin-bottom: 1.35rem;">
+        <section class="tb-card card" aria-labelledby="pending-users-heading">
+            <div class="tb-page-header" style="margin-bottom: 0.85rem;">
+                <div>
+                    <h2 id="pending-users-heading" style="margin:0; font-size:1.1rem;">Pending Staff Approvals</h2>
+                    <p class="tb-muted" style="margin:0.15rem 0 0; font-size:0.82rem;">New registrations cannot sign in until approved.</p>
+                </div>
+                <span id="badge-pending-users" class="tb-badge tb-badge-amber">{{ $snapshot['counts']['pending_users'] }}</span>
+            </div>
+
+            <div id="pending-users-list">
+                @forelse ($snapshot['pending_users'] as $pendingUser)
+                    <div class="tb-card" style="padding:0.85rem; margin-bottom:0.65rem; display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                        <div>
+                            <strong>{{ $pendingUser['name'] }}</strong>
+                            <div class="tb-muted" style="font-size:0.8rem;">{{ $pendingUser['email'] }} &middot; {{ $pendingUser['department'] }} &middot; {{ $pendingUser['created_at'] }}</div>
+                        </div>
+                        <div style="display:flex; gap:0.4rem;">
+                            <form method="POST" action="{{ route('admin.users.approve', $pendingUser['id']) }}" class="js-admin-action">
+                                @csrf
+                                <button type="submit" class="tb-btn tb-btn-primary tb-btn-sm">Approve</button>
+                            </form>
+                            <form method="POST" action="{{ route('admin.users.reject', $pendingUser['id']) }}" class="js-admin-action">
+                                @csrf
+                                <button type="submit" class="tb-btn tb-btn-danger tb-btn-sm">Decline</button>
+                            </form>
+                        </div>
+                    </div>
+                @empty
+                    <p class="tb-muted" style="margin:0;">No pending staff registrations.</p>
+                @endforelse
+            </div>
+        </section>
+
+        <section class="tb-card card" aria-labelledby="pending-content-heading">
+            <div class="tb-page-header" style="margin-bottom: 0.85rem;">
+                <div>
+                    <h2 id="pending-content-heading" style="margin:0; font-size:1.1rem;">Pending Notices &amp; Documents</h2>
+                    <p class="tb-muted" style="margin:0.15rem 0 0; font-size:0.82rem;">Employee submissions awaiting publication approval.</p>
+                </div>
+                <span id="badge-pending-content" class="tb-badge tb-badge-amber">{{ $snapshot['counts']['pending_announcements'] + $snapshot['counts']['pending_documents'] }}</span>
+            </div>
+
+            <div id="pending-announcements-list">
+                @foreach ($snapshot['pending_announcements'] as $pendingNotice)
+                    <div class="tb-card" style="padding:0.85rem; margin-bottom:0.65rem; display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                        <div>
+                            <span class="tb-badge tb-badge-indigo">Notice</span>
+                            <a href="{{ $pendingNotice['show_url'] }}" style="font-weight:700; text-decoration:none; margin-left:0.25rem;">{{ $pendingNotice['title'] }}</a>
+                            <div class="tb-muted" style="font-size:0.8rem;">By {{ $pendingNotice['author'] }} &middot; {{ $pendingNotice['category'] }} &middot; {{ $pendingNotice['created_at'] }}</div>
+                        </div>
+                        <div style="display:flex; gap:0.4rem;">
+                            <form method="POST" action="{{ route('admin.announcements.approve', $pendingNotice['id']) }}" class="js-admin-action">
+                                @csrf
+                                <button type="submit" class="tb-btn tb-btn-primary tb-btn-sm">Approve</button>
+                            </form>
+                            <form method="POST" action="{{ route('admin.announcements.reject', $pendingNotice['id']) }}" class="js-admin-action">
+                                @csrf
+                                <button type="submit" class="tb-btn tb-btn-danger tb-btn-sm">Decline</button>
+                            </form>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+
+            <div id="pending-documents-list">
+                @foreach ($snapshot['pending_documents'] as $pendingDoc)
+                    <div class="tb-card" style="padding:0.85rem; margin-bottom:0.65rem; display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                        <div>
+                            <span class="tb-badge tb-badge-teal">Document</span>
+                            <a href="{{ $pendingDoc['preview_url'] }}" target="_blank" rel="noopener" style="font-weight:700; text-decoration:none; margin-left:0.25rem;">{{ $pendingDoc['title'] }}</a>
+                            <div class="tb-muted" style="font-size:0.8rem;">{{ $pendingDoc['filename'] }} ({{ $pendingDoc['size'] }}) &middot; {{ $pendingDoc['uploader'] }} &middot; {{ $pendingDoc['access_label'] }}</div>
+                        </div>
+                        <div style="display:flex; gap:0.4rem;">
+                            <form method="POST" action="{{ route('admin.documents.approve', $pendingDoc['id']) }}" class="js-admin-action">
+                                @csrf
+                                <button type="submit" class="tb-btn tb-btn-primary tb-btn-sm">Approve</button>
+                            </form>
+                            <form method="POST" action="{{ route('admin.documents.reject', $pendingDoc['id']) }}" class="js-admin-action">
+                                @csrf
+                                <button type="submit" class="tb-btn tb-btn-danger tb-btn-sm">Decline</button>
+                            </form>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+
+            @if ($snapshot['counts']['pending_announcements'] === 0 && $snapshot['counts']['pending_documents'] === 0)
+                <p id="pending-content-empty" class="tb-muted" style="margin:0;">No pending notices or documents.</p>
+            @else
+                <p id="pending-content-empty" class="tb-muted" style="margin:0; display:none;">No pending notices or documents.</p>
+            @endif
+        </section>
+    </div>
+
+    {{-- User Governance Table --}}
+    <section class="tb-card tb-card-flush tb-table-wrap" style="margin-bottom: 1.35rem;" aria-labelledby="user-governance-heading">
+        <div style="padding: 1.15rem 1.35rem; border-bottom: 1px solid var(--tb-border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+            <div>
+                <h2 id="user-governance-heading" style="margin:0; font-size:1.15rem;">Staff Account &amp; Role Governance</h2>
+                <p class="tb-muted" style="margin:0.15rem 0 0; font-size:0.82rem;">Change roles, suspend/activate accounts, or reset passwords in real time.</p>
+            </div>
+            <a href="{{ route('employees.create') }}" class="tb-btn tb-btn-primary tb-btn-sm">+ Create User</a>
+        </div>
+
+        <table class="tb-table">
+            <thead>
+                <tr>
+                    <th>Staff Member</th>
+                    <th>Department</th>
+                    <th>Approval &amp; Status</th>
+                    <th>Role Assignment</th>
+                    <th>Password Reset</th>
+                    <th>Controls</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($users as $managedUser)
+                    <tr>
+                        <td>
+                            <a href="{{ route('employees.show', $managedUser) }}" style="font-weight:700; text-decoration:none; color:var(--tb-ink);">{{ $managedUser->name }}</a>
+                            <div class="tb-muted" style="font-size:0.78rem;">{{ $managedUser->email }}</div>
+                        </td>
+                        <td>{{ $managedUser->department?->code ?? '—' }}</td>
+                        <td>
+                            @if ($managedUser->approval_status === 'pending')
+                                <span class="tb-badge tb-badge-amber">Pending Approval</span>
+                            @elseif ($managedUser->approval_status === 'rejected')
+                                <span class="tb-badge tb-badge-red">Declined</span>
+                            @elseif ($managedUser->is_active)
+                                <span class="tb-badge tb-badge-green"><span class="tb-dot"></span> Active</span>
+                            @else
+                                <span class="tb-badge tb-badge-red">Suspended</span>
+                            @endif
+                        </td>
+                        <td>
+                            <form method="POST" action="{{ route('admin.users.role', $managedUser) }}" class="js-admin-action" style="display:flex; gap:0.35rem; align-items:center;">
+                                @csrf
+                                @method('PATCH')
+                                <select name="role" class="tb-select" style="padding:0.32rem 0.5rem; font-size:0.82rem; width:auto;" {{ $managedUser->id === auth()->id() ? 'disabled' : '' }}>
+                                    @foreach (['employee', 'manager', 'admin'] as $roleOption)
+                                        <option value="{{ $roleOption }}" @selected($managedUser->role === $roleOption)>{{ ucfirst($roleOption) }}</option>
+                                    @endforeach
+                                </select>
+                                @if ($managedUser->id !== auth()->id())
+                                    <button type="submit" class="tb-btn tb-btn-secondary tb-btn-sm">Save</button>
+                                @endif
+                            </form>
+                        </td>
+                        <td>
+                            <form method="POST" action="{{ route('admin.users.reset-password', $managedUser) }}" class="js-admin-action" style="display:flex; gap:0.35rem; align-items:center;">
+                                @csrf
+                                <input type="password" name="new_password" class="tb-input" placeholder="New password" minlength="8" required style="padding:0.32rem 0.5rem; font-size:0.8rem; width:125px;">
+                                <button type="submit" class="tb-btn tb-btn-secondary tb-btn-sm">Reset</button>
+                            </form>
+                        </td>
+                        <td>
+                            <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                                @if ($managedUser->approval_status === 'pending')
+                                    <form method="POST" action="{{ route('admin.users.approve', $managedUser) }}" class="js-admin-action">
+                                        @csrf
+                                        <button type="submit" class="tb-btn tb-btn-primary tb-btn-sm">Approve</button>
+                                    </form>
+                                @elseif ($managedUser->id !== auth()->id())
+                                    <form method="POST" action="{{ route('admin.users.toggle-active', $managedUser) }}" class="js-admin-action">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit" class="tb-btn {{ $managedUser->is_active ? 'tb-btn-danger' : 'tb-btn-primary' }} tb-btn-sm">
+                                            {{ $managedUser->is_active ? 'Suspend' : 'Activate' }}
+                                        </button>
+                                    </form>
+                                @endif
+                                <a href="{{ route('employees.edit', $managedUser) }}" class="tb-btn tb-btn-secondary tb-btn-sm">Edit</a>
+                            </div>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </section>
+
+    {{-- System Operations, Backups & Live Audit Logs --}}
+    <div class="tb-grid tb-grid-2">
+        <section class="tb-card card" aria-labelledby="system-ops-heading">
+            <div class="tb-page-header" style="margin-bottom: 0.9rem;">
+                <div>
+                    <h2 id="system-ops-heading" style="margin:0; font-size:1.1rem;">System Backups &amp; Maintenance</h2>
+                    <p class="tb-muted" style="margin:0.15rem 0 0; font-size:0.82rem;">DB Driver: <code>{{ strtoupper($supabaseMeta['db_driver']) }}</code> &middot; {{ $supabaseStatus['message'] }}</p>
+                </div>
+            </div>
+
+            <div style="display:flex; gap:0.55rem; flex-wrap:wrap; margin-bottom: 1rem;">
+                <form method="POST" action="{{ route('admin.system.backup') }}" class="js-admin-action">
+                    @csrf
+                    <button type="submit" class="tb-btn tb-btn-primary tb-btn-sm">Create Database Backup Now</button>
+                </form>
+
+                <form method="POST" action="{{ route('admin.system.clear-cache') }}" class="js-admin-action">
+                    @csrf
+                    <button type="submit" class="tb-btn tb-btn-secondary tb-btn-sm">Clear App &amp; View Cache</button>
+                </form>
+            </div>
+
+            <h3 style="font-size:0.9rem; margin:0 0 0.5rem;">Available Backups</h3>
+            <div id="backups-list">
+                @forelse ($snapshot['backups'] as $backup)
+                    <div style="padding:0.5rem 0; border-top:1px solid var(--tb-border); display:flex; justify-content:space-between; align-items:center; gap:0.5rem; font-size:0.83rem;">
+                        <div>
+                            <code>{{ $backup['name'] }}</code>
+                            <span class="tb-muted"> &middot; {{ $backup['size'] }} &middot; {{ $backup['modified'] }}</span>
+                        </div>
+                        <a href="{{ $backup['download_url'] }}" class="tb-btn tb-btn-secondary tb-btn-sm">Download</a>
+                    </div>
+                @empty
+                    <p class="tb-muted" style="margin:0; font-size:0.85rem;">No backups generated yet. Click "Create Database Backup Now".</p>
+                @endforelse
+            </div>
+        </section>
+
+        <section class="tb-card card" aria-labelledby="audit-logs-heading">
+            <div class="tb-page-header" style="margin-bottom: 0.85rem;">
+                <div>
+                    <h2 id="audit-logs-heading" style="margin:0; font-size:1.1rem;">Live Security &amp; Audit Log</h2>
+                    <p class="tb-muted" style="margin:0.15rem 0 0; font-size:0.82rem;">Recent events from <code>teamboard-audit.log</code></p>
+                </div>
+                <span class="tb-badge tb-badge-green"><span class="tb-dot"></span> Streaming</span>
+            </div>
+
+            <div id="audit-logs-list" style="max-height: 290px; overflow-y: auto; background: #0f172a; color: #e2e8f0; border-radius: 9px; padding: 0.85rem; font-family: ui-monospace, monospace; font-size: 0.74rem; line-height: 1.55;">
+                @forelse ($snapshot['audit_logs'] as $line)
+                    <div style="padding: 0.2rem 0; border-bottom: 1px solid rgba(255,255,255,0.06); word-break: break-word;">{{ $line }}</div>
+                @empty
+                    <div style="color:#94a3b8;">No audit events recorded yet.</div>
+                @endforelse
+            </div>
+        </section>
+    </div>
+</div>
+@endsection

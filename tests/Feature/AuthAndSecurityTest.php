@@ -42,11 +42,13 @@ class AuthAndSecurityTest extends TestCase
             'role' => 'admin',
         ]);
 
-        $response->assertRedirect(route('dashboard'));
-        $this->assertAuthenticated();
+        $response->assertRedirect(route('login'));
+        $this->assertGuest();
 
         $user = User::query()->where('email', 'jane@teamboard.local')->firstOrFail();
         $this->assertSame('employee', $user->role);
+        $this->assertFalse($user->is_active);
+        $this->assertSame('pending', $user->approval_status);
     }
 
     public function test_inactive_users_cannot_sign_in(): void

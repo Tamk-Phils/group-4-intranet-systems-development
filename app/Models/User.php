@@ -24,6 +24,9 @@ use Illuminate\Notifications\Notifiable;
     'office_location',
     'bio',
     'is_active',
+    'approval_status',
+    'approved_by',
+    'approved_at',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -42,6 +45,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'approved_at' => 'datetime',
         ];
     }
 
@@ -101,6 +105,17 @@ class User extends Authenticatable
      */
     public function scopeActive(Builder $query): Builder
     {
-        return $query->where('is_active', true);
+        return $query->where('is_active', true)->where('approval_status', 'approved');
+    }
+
+    /**
+     * Scope query to accounts awaiting administrator approval.
+     *
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    public function scopePendingApproval(Builder $query): Builder
+    {
+        return $query->where('approval_status', 'pending');
     }
 }

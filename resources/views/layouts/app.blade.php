@@ -79,6 +79,24 @@
                         <span>Departments</span>
                     </a>
 
+                    @if ($currentUser->isAdmin())
+                        @php
+                            $pendingApprovalCount = \App\Models\User::query()->pendingApproval()->count()
+                                + \App\Models\Announcement::query()->where('approval_status', 'pending')->count()
+                                + \App\Models\Document::query()->where('approval_status', 'pending')->count();
+                        @endphp
+                        <div class="tb-nav-group-label" style="margin-top: 0.75rem;">Administration</div>
+                        <a href="{{ route('admin.index') }}" class="tb-side-link {{ request()->routeIs('admin.*') ? 'active' : '' }}">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                            <span style="flex:1;">Admin Control Center</span>
+                            <span id="sidebar-pending-badge" class="tb-badge tb-badge-amber" style="{{ $pendingApprovalCount > 0 ? '' : 'display:none;' }}">{{ $pendingApprovalCount }}</span>
+                        </a>
+                        <a href="{{ route('employees.create') }}" class="tb-side-link {{ request()->routeIs('employees.create') ? 'active' : '' }}">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                            <span>Add Staff Member</span>
+                        </a>
+                    @endif
+
                     @if (Route::has('guide'))
                         <div class="tb-nav-group-label" style="margin-top: 0.75rem;">Resources</div>
                         <a href="{{ route('guide') }}" class="tb-side-link {{ request()->routeIs('guide') ? 'active' : '' }}">
@@ -121,6 +139,11 @@
                     </div>
 
                     <div class="tb-topbar-right">
+                        @if ($currentUser->isAdmin())
+                            <a href="{{ route('admin.index') }}" class="tb-btn tb-btn-navy tb-btn-sm">
+                                <span>Admin Panel</span>
+                            </a>
+                        @endif
                         <a href="{{ route('announcements.create') }}" class="tb-btn tb-btn-primary tb-btn-sm">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                             <span>New Notice</span>

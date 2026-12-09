@@ -17,6 +17,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'category',
     'body',
     'is_pinned',
+    'approval_status',
+    'approved_by',
+    'approved_at',
     'published_at',
     'expires_at',
 ])]
@@ -34,6 +37,7 @@ class Announcement extends Model
     {
         return [
             'is_pinned' => 'boolean',
+            'approved_at' => 'datetime',
             'published_at' => 'datetime',
             'expires_at' => 'datetime',
         ];
@@ -85,5 +89,34 @@ class Announcement extends Model
         return $query->where(function (Builder $subQuery): void {
             $subQuery->whereNull('expires_at')->orWhere('expires_at', '>', now());
         });
+    }
+
+    /**
+     * Scope announcements visible to the given staff member (approved, or own submissions).
+     *
+     * @param  Builder<Announcement>  $query
+     * @return Builder<Announcement>
+     */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if ($user->isManagerOrAdmin()) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $subQuery) use ($user): void {
+            $subQuery->where('approval_status', 'approved')
+                ->orWhere('user_id', $user->id);
+        });
+    }
+
+    /**
+     * Scope strictly approved announcements (for dashboard/API feeds).
+     *
+     * @param  Builder<Announcement>  $query
+     * @return Builder<Announcement>
+     */
+    public function scopeApproved(Builder $query): Builder
+    {
+        return $query->where('approval_status', 'approved');
     }
 }

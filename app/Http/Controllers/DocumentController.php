@@ -78,6 +78,8 @@ class DocumentController extends Controller
             (string) ($file->getMimeType() ?? 'application/octet-stream'),
         );
 
+        $autoApproved = $user->isManagerOrAdmin();
+
         $document = Document::query()->create([
             'user_id' => $user->id,
             'department_id' => $departmentId,
@@ -90,6 +92,9 @@ class DocumentController extends Controller
             'file_size' => (int) $file->getSize(),
             'download_count' => 0,
             'is_public_to_staff' => $isPublicToStaff,
+            'approval_status' => $autoApproved ? 'approved' : 'pending',
+            'approved_by' => $autoApproved ? $user->id : null,
+            'approved_at' => $autoApproved ? now() : null,
         ]);
 
         Log::channel('teamboard')->info('Document uploaded', [
@@ -97,10 +102,15 @@ class DocumentController extends Controller
             'user_id' => $user->id,
             'filename' => $document->original_filename,
             'is_public_to_staff' => $isPublicToStaff,
+            'approval_status' => $document->approval_status,
         ]);
 
+        $statusMessage = $autoApproved
+            ? 'Document uploaded and published.'
+            : 'Document uploaded and awaiting administrator approval before sharing.';
+
         return redirect()->route('documents.index')
-            ->with('status', 'Document uploaded successfully.');
+            ->with('status', $statusMessage);
     }
 
     /**

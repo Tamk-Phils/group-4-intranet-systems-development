@@ -7,7 +7,6 @@ use App\Models\Department;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
@@ -25,7 +24,7 @@ class RegisteredUserController extends Controller
     }
 
     /**
-     * Handle an incoming employee registration request.
+     * Handle an incoming employee registration request (awaits admin approval).
      */
     public function store(Request $request): RedirectResponse
     {
@@ -44,17 +43,16 @@ class RegisteredUserController extends Controller
             'role' => 'employee',
             'department_id' => $validated['department_id'] ?? null,
             'job_title' => $validated['job_title'] ?? 'Staff Member',
-            'is_active' => true,
+            'is_active' => false,
+            'approval_status' => 'pending',
         ]);
 
-        Auth::login($user);
-        $request->session()->regenerate();
-
-        Log::channel('teamboard')->info('New employee registered', [
+        Log::channel('teamboard')->info('New employee registration awaiting admin approval', [
             'user_id' => $user->id,
             'email' => $user->email,
         ]);
 
-        return redirect()->route('dashboard')->with('status', 'Welcome to TeamBoard!');
+        return redirect()->route('login')
+            ->with('status', 'Registration submitted! An administrator must approve your account before you can sign in.');
     }
 }

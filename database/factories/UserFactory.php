@@ -37,8 +37,20 @@ class UserFactory extends Factory
             'office_location' => 'Building '.fake()->randomElement(['A', 'B', 'C']).' - Floor '.fake()->numberBetween(1, 5),
             'bio' => fake()->sentence(12),
             'is_active' => true,
+            'approval_status' => 'approved',
             'remember_token' => Str::random(10),
         ];
+    }
+
+    /**
+     * Indicate that the user registration is awaiting admin approval.
+     */
+    public function pending(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'is_active' => false,
+            'approval_status' => 'pending',
+        ]);
     }
 
     /**

@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
@@ -29,10 +31,27 @@ class AuthenticatedSessionController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $candidate = User::query()->where('email', $credentials['email'])->first();
+
+        if ($candidate !== null && Hash::check($credentials['password'], $candidate->password)) {
+            if ($candidate->approval_status === 'pending') {
+                return back()
+                    ->withErrors(['email' => 'Your account is awaiting administrator approval.'])
+                    ->onlyInput('email');
+            }
+
+            if ($candidate->approval_status === 'rejected') {
+                return back()
+                    ->withErrors(['email' => 'Your registration request was declined by an administrator.'])
+                    ->onlyInput('email');
+            }
+        }
+
         if (! Auth::attempt([
             'email' => $credentials['email'],
             'password' => $credentials['password'],
             'is_active' => true,
+            'approval_status' => 'approved',
         ], $request->boolean('remember'))) {
             Log::channel('teamboard')->warning('Failed intranet login attempt', [
                 'email' => $credentials['email'],

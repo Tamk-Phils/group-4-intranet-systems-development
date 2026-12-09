@@ -21,6 +21,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'file_size',
     'download_count',
     'is_public_to_staff',
+    'approval_status',
+    'approved_by',
+    'approved_at',
 ])]
 class Document extends Model
 {
@@ -38,6 +41,7 @@ class Document extends Model
             'file_size' => 'integer',
             'download_count' => 'integer',
             'is_public_to_staff' => 'boolean',
+            'approved_at' => 'datetime',
         ];
     }
 
@@ -96,14 +100,19 @@ class Document extends Model
 
         return $query->where(function (Builder $visibility) use ($user): void {
             $visibility->where('user_id', $user->id)
-                ->orWhere('is_public_to_staff', true);
+                ->orWhere(function (Builder $approved) use ($user): void {
+                    $approved->where('approval_status', 'approved')
+                        ->where(function (Builder $scope) use ($user): void {
+                            $scope->where('is_public_to_staff', true);
 
-            if ($user->department_id !== null) {
-                $visibility->orWhere(function (Builder $deptOnly) use ($user): void {
-                    $deptOnly->where('is_public_to_staff', false)
-                        ->where('department_id', $user->department_id);
+                            if ($user->department_id !== null) {
+                                $scope->orWhere(function (Builder $deptOnly) use ($user): void {
+                                    $deptOnly->where('is_public_to_staff', false)
+                                        ->where('department_id', $user->department_id);
+                                });
+                            }
+                        });
                 });
-            }
         });
     }
 
@@ -112,7 +121,15 @@ class Document extends Model
      */
     public function isAccessibleBy(User $user): bool
     {
-        if ($user->isAdmin() || $this->user_id === $user->id || $this->is_public_to_staff) {
+        if ($user->isAdmin() || $this->user_id === $user->id) {
+            return true;
+        }
+
+        if ($this->approval_status !== 'approved') {
+            return false;
+        }
+
+        if ($this->is_public_to_staff) {
             return true;
         }
 

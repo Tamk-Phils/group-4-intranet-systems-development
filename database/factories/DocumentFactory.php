@@ -30,6 +30,17 @@ class DocumentFactory extends Factory
             'file_size' => fake()->numberBetween(10240, 2048000),
             'download_count' => 0,
             'is_public_to_staff' => true,
+            'approval_status' => 'approved',
         ];
+    }
+
+    /**
+     * Mark the document as awaiting admin approval.
+     */
+    public function pending(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'approval_status' => 'pending',
+        ]);
     }
 }

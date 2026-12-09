@@ -25,9 +25,20 @@ class AnnouncementFactory extends Factory
             'category' => fake()->randomElement(['general', 'urgent', 'policy', 'event', 'it']),
             'body' => fake()->paragraphs(2, true),
             'is_pinned' => false,
+            'approval_status' => 'approved',
             'published_at' => now(),
             'expires_at' => null,
         ];
+    }
+
+    /**
+     * Mark the announcement as awaiting admin approval.
+     */
+    public function pending(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'approval_status' => 'pending',
+        ]);
     }
 
     /**

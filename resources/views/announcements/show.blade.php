@@ -6,6 +6,11 @@
 <div class="tb-page-header">
     <div>
         <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.45rem;">
+            @if ($announcement->approval_status === 'pending')
+                <span class="tb-badge tb-badge-amber">Pending Admin Approval</span>
+            @elseif ($announcement->approval_status === 'rejected')
+                <span class="tb-badge tb-badge-red">Declined</span>
+            @endif
             @if ($announcement->is_pinned)
                 <span class="tb-badge tb-badge-amber">Pinned</span>
             @endif
@@ -26,6 +31,12 @@
         <button type="button" onclick="window.print()" class="tb-btn tb-btn-secondary">Print Notice</button>
         <a href="{{ route('announcements.index') }}" class="tb-btn tb-btn-secondary">&larr; Notice Board</a>
         @if (auth()->user()->isManagerOrAdmin())
+            @if ($announcement->approval_status !== 'approved')
+                <form method="POST" action="{{ route('admin.announcements.approve', $announcement) }}">
+                    @csrf
+                    <button type="submit" class="tb-btn tb-btn-primary">Approve &amp; Publish</button>
+                </form>
+            @endif
             <form method="POST" action="{{ route('announcements.pin', $announcement) }}">
                 @csrf
                 @method('PATCH')

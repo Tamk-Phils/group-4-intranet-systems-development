@@ -23,12 +23,13 @@ class DashboardController extends Controller
         $stats = [
             'employees_count' => User::query()->active()->count(),
             'departments_count' => Department::query()->count(),
-            'announcements_count' => Announcement::query()->active()->count(),
+            'announcements_count' => Announcement::query()->approved()->active()->count(),
             'documents_count' => Document::query()->visibleTo($user)->count(),
         ];
 
         $recentAnnouncements = Announcement::query()
             ->with(['author:id,name', 'department:id,name,code'])
+            ->approved()
             ->active()
             ->pinnedFirst()
             ->take(5)

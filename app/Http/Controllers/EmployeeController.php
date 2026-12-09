@@ -91,6 +91,9 @@ class EmployeeController extends Controller
             'office_location' => $validated['office_location'] ?? null,
             'bio' => $validated['bio'] ?? null,
             'is_active' => $request->boolean('is_active', true),
+            'approval_status' => 'approved',
+            'approved_by' => $request->user()?->id,
+            'approved_at' => now(),
         ]);
 
         Log::channel('teamboard')->info('Employee profile created by admin', [

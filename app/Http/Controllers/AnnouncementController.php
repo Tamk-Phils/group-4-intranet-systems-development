@@ -25,6 +25,7 @@ class AnnouncementController extends Controller
         $departmentId = $request->query('department_id');
 
         $announcements = Announcement::query()
+            ->visibleTo($request->user())
             ->with(['author:id,name,role', 'department:id,name,code'])
             ->withCount('comments')
             ->active()
@@ -67,6 +68,7 @@ class AnnouncementController extends Controller
     {
         $validated = $request->validated();
         $user = $request->user();
+        $autoApproved = $user->isManagerOrAdmin();
 
         $announcement = Announcement::query()->create([
             'user_id' => $user->id,
@@ -74,25 +76,39 @@ class AnnouncementController extends Controller
             'title' => $validated['title'],
             'category' => $validated['category'],
             'body' => $validated['body'],
-            'is_pinned' => $user->isManagerOrAdmin() && $request->boolean('is_pinned'),
+            'is_pinned' => $autoApproved && $request->boolean('is_pinned'),
+            'approval_status' => $autoApproved ? 'approved' : 'pending',
+            'approved_by' => $autoApproved ? $user->id : null,
+            'approved_at' => $autoApproved ? now() : null,
             'published_at' => now(),
             'expires_at' => $validated['expires_at'] ?? null,
         ]);
 
-        Log::channel('teamboard')->info('Announcement published', [
+        Log::channel('teamboard')->info('Announcement submitted', [
             'announcement_id' => $announcement->id,
             'user_id' => $user->id,
+            'approval_status' => $announcement->approval_status,
         ]);
 
+        $statusMessage = $autoApproved
+            ? 'Announcement published to the notice board.'
+            : 'Announcement submitted and is awaiting administrator approval.';
+
         return redirect()->route('announcements.show', $announcement)
-            ->with('status', 'Announcement posted to the notice board.');
+            ->with('status', $statusMessage);
     }
 
     /**
      * Display a single announcement and its comments.
      */
-    public function show(Announcement $announcement): View
+    public function show(Request $request, Announcement $announcement): View
     {
+        $user = $request->user();
+
+        if ($announcement->approval_status !== 'approved' && ! $user->isManagerOrAdmin() && $user->id !== $announcement->user_id) {
+            abort(403, 'This announcement is awaiting administrator approval.');
+        }
+
         $announcement->load(['author:id,name,job_title', 'department:id,name,code', 'comments.author:id,name']);
 
         return view('announcements.show', ['announcement' => $announcement]);

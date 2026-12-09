@@ -37,6 +37,7 @@ class TeamBoardApiController extends Controller
     {
         $announcements = Announcement::query()
             ->with(['author:id,name', 'department:id,name,code'])
+            ->approved()
             ->active()
             ->pinnedFirst()
             ->paginate(20);
