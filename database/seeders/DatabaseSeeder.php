@@ -6,6 +6,7 @@ use App\Models\Announcement;
 use App\Models\Department;
 use App\Models\Document;
 use App\Models\StaffRequest;
+use App\Models\StoreItem;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -426,6 +427,73 @@ class DatabaseSeeder extends Seeder
                 'status' => 'pending',
                 'assigned_to' => $hrHead->id,
             ]);
+        }
+
+        $storeCatalog = [
+            [
+                'sku' => 'TB-HW-101',
+                'name' => 'USB-C Multiport Docking Hub',
+                'category' => 'Hardware',
+                'description' => 'Gigabit Ethernet, dual HDMI 4K, and 100W pass-through charging dock for workstation desks.',
+                'price_cents' => 4500,
+                'stock' => 18,
+                'department_id' => $itDept->id,
+            ],
+            [
+                'sku' => 'TB-SEC-204',
+                'name' => 'Hardware FIDO2 Security Key',
+                'category' => 'Accessories',
+                'description' => 'USB-C / NFC multi-factor authentication hardware token for administrator accounts.',
+                'price_cents' => 3500,
+                'stock' => 25,
+                'department_id' => $itDept->id,
+            ],
+            [
+                'sku' => 'TB-APP-301',
+                'name' => 'Foundation Poly Branded Staff Polo',
+                'category' => 'Apparel',
+                'description' => 'Breathable navy cotton polo embroidered with the Foundation Polytechnic TeamBoard crest.',
+                'price_cents' => 2200,
+                'stock' => 40,
+                'department_id' => $hrDept->id,
+            ],
+            [
+                'sku' => 'TB-STN-402',
+                'name' => 'A4 Paper & Stationery Bundle (5 Reams)',
+                'category' => 'Stationery',
+                'description' => 'Departmental office paper bundle with whiteboard markers and archival folders.',
+                'price_cents' => 2800,
+                'stock' => 30,
+                'department_id' => $opsDept->id,
+            ],
+            [
+                'sku' => 'TB-SW-501',
+                'name' => 'Annual Productivity Suite Seat License',
+                'category' => 'Software',
+                'description' => '12-month institutional seat allocation for cloud collaboration and PDF editing.',
+                'price_cents' => 6000,
+                'stock' => 50,
+                'department_id' => $finDept->id,
+            ],
+            [
+                'sku' => 'TB-KIT-601',
+                'name' => 'New Hire Onboarding Welcome Kit',
+                'category' => 'Accessories',
+                'description' => 'Lanyard badge holder, hardbound institutional notebook, steel flask, and quick-start guide.',
+                'price_cents' => 3200,
+                'stock' => 22,
+                'department_id' => $acadDept->id,
+            ],
+        ];
+
+        foreach ($storeCatalog as $catalogItem) {
+            StoreItem::query()->firstOrCreate(
+                ['sku' => $catalogItem['sku']],
+                array_merge($catalogItem, [
+                    'is_active' => true,
+                    'created_by' => $superAdmin->id,
+                ])
+            );
         }
     }
 }

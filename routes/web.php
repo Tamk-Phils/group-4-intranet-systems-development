@@ -28,6 +28,7 @@ require __DIR__.'/employees.php';
 require __DIR__.'/announcements.php';
 require __DIR__.'/documents.php';
 require __DIR__.'/requests.php';
+require __DIR__.'/store.php';
 require __DIR__.'/notifications.php';
 require __DIR__.'/admin.php';
 

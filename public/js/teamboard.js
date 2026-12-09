@@ -657,4 +657,20 @@
             });
         });
     }
+
+    // 13. WCAG High-Contrast Toggle (persisted locally)
+    try {
+        if (localStorage.getItem('tb_high_contrast') === '1') {
+            document.body.classList.add('tb-high-contrast');
+        }
+        const contrastBtn = document.getElementById('tb-contrast-toggle');
+        if (contrastBtn) {
+            contrastBtn.addEventListener('click', function () {
+                const enabled = document.body.classList.toggle('tb-high-contrast');
+                localStorage.setItem('tb_high_contrast', enabled ? '1' : '0');
+            });
+        }
+    } catch (_) {
+        // Ignore storage restrictions
+    }
 })();

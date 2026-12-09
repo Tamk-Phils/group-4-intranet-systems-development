@@ -82,6 +82,11 @@
                         <span>Staff Requests</span>
                     </a>
 
+                    <a href="{{ route('store.index') }}" class="tb-side-link {{ request()->routeIs('store.*') ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                        <span>Internal Store</span>
+                    </a>
+
                     <a href="{{ route('notifications.index') }}" class="tb-side-link {{ request()->routeIs('notifications.*') ? 'active' : '' }}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 17H2a3 3 0 0 0 3-3V9a7 7 0 0 1 14 0v5a3 3 0 0 0 3 3zm-8.27 4a2 2 0 0 1-3.46 0"/></svg>
                         <span style="flex:1;">Notifications</span>
@@ -125,6 +130,12 @@
                                 <span>Add Staff Member</span>
                             </a>
                         @endcan
+                        @if (Route::has('monitoring.index'))
+                            <a href="{{ route('monitoring.index') }}" class="tb-side-link {{ request()->routeIs('monitoring.*') ? 'active' : '' }}">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                                <span>System Health</span>
+                            </a>
+                        @endif
                     @endif
 
                     @if (Route::has('guide'))
@@ -168,8 +179,11 @@
                         request()->routeIs('announcements.*') => 'Notice Board',
                         request()->routeIs('documents.*') => 'Shared Documents',
                         request()->routeIs('requests.*') => 'Staff Requests',
+                        request()->routeIs('store.*') => 'Internal Store',
                         request()->routeIs('notifications.*') => 'Notifications',
                         request()->routeIs('activity.*') => 'Activity Logs',
+                        request()->routeIs('guide') => 'Intranet Guide',
+                        request()->routeIs('monitoring.*') => 'System Health',
                         default => 'Dashboard',
                     };
                 @endphp
@@ -226,6 +240,13 @@
                         </div>
                     @endif
 
+                    @if (session('error'))
+                        <div class="tb-alert tb-alert-error" role="alert">
+                            <span>{{ session('error') }}</span>
+                            <button type="button" class="tb-alert-close" aria-label="Dismiss alert">&times;</button>
+                        </div>
+                    @endif
+
                     @if ($errors->any())
                         <div class="tb-alert tb-alert-error" role="alert">
                             <div>
@@ -272,6 +293,14 @@
                     <a href="{{ route('announcements.index') }}" class="tb-cmd-item"><span>Notice Board</span><span class="tb-muted">Comms</span></a>
                     <a href="{{ route('documents.index') }}" class="tb-cmd-item"><span>Shared Documents</span><span class="tb-muted">Files</span></a>
                     <a href="{{ route('requests.index') }}" class="tb-cmd-item"><span>Staff Requests</span><span class="tb-muted">Workflow</span></a>
+                    <a href="{{ route('store.index') }}" class="tb-cmd-item"><span>Internal Procurement Store</span><span class="tb-muted">Store</span></a>
+                    <a href="{{ route('store.orders.index') }}" class="tb-cmd-item"><span>Procurement Orders</span><span class="tb-muted">Orders</span></a>
+                    @if (Route::has('guide'))
+                        <a href="{{ route('guide') }}" class="tb-cmd-item"><span>Intranet Guide &amp; WCAG</span><span class="tb-muted">Docs</span></a>
+                    @endif
+                    @if ($currentUser->isAdmin() && Route::has('monitoring.index'))
+                        <a href="{{ route('monitoring.index') }}" class="tb-cmd-item"><span>System Health Monitor</span><span class="tb-muted">Ops</span></a>
+                    @endif
                     <a href="{{ route('requests.create') }}" class="tb-cmd-item"><span>+ Submit New Request</span><span class="tb-muted">Action</span></a>
                     @can('create', \App\Models\Announcement::class)
                         <a href="{{ route('announcements.create') }}" class="tb-cmd-item"><span>+ Post New Announcement</span><span class="tb-muted">Action</span></a>
@@ -336,6 +365,13 @@
                         <div class="tb-alert tb-alert-success" role="status">
                             <span>{{ session('status') }}</span>
                             <button type="button" class="tb-alert-close" aria-label="Dismiss notification">&times;</button>
+                        </div>
+                    @endif
+
+                    @if (session('error'))
+                        <div class="tb-alert tb-alert-error" role="alert">
+                            <span>{{ session('error') }}</span>
+                            <button type="button" class="tb-alert-close" aria-label="Dismiss alert">&times;</button>
                         </div>
                     @endif
 

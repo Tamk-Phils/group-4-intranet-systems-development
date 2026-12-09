@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\HealthController;
 use App\Http\Resources\AnnouncementResource;
 use App\Http\Resources\DocumentResource;
 use App\Http\Resources\EmployeeResource;
+use App\Http\Resources\StoreItemResource;
 use App\Models\Announcement;
 use App\Models\Document;
+use App\Models\StoreItem;
 use App\Models\User;
 use App\Services\SupabaseService;
 use Illuminate\Http\JsonResponse;
@@ -59,6 +62,28 @@ class TeamBoardApiController extends Controller
             ->paginate(20);
 
         return DocumentResource::collection($documents);
+    }
+
+    /**
+     * Return active internal procurement store items.
+     */
+    public function storeItems(): AnonymousResourceCollection
+    {
+        $items = StoreItem::query()
+            ->with('department:id,name,code')
+            ->active()
+            ->orderBy('name')
+            ->paginate(20);
+
+        return StoreItemResource::collection($items);
+    }
+
+    /**
+     * Return system health diagnostics over the versioned API.
+     */
+    public function health(HealthController $healthController, SupabaseService $supabase): JsonResponse
+    {
+        return $healthController->check($supabase);
     }
 
     /**
