@@ -1,5 +1,5 @@
 /**
- * TeamBoard Client-Side Validation & CSRF-Authenticated Fetch Helpers
+ * TeamBoard Client-Side Validation, UI Shell Interactions & CSRF-Authenticated Fetch Helpers
  * Covers CENP6310 Week 4: Client-side form validation, JS fundamentals, and Laravel CSRF tokens in JS.
  */
 (function () {
@@ -28,7 +28,100 @@
         }
     }
 
-    // 1. Declarative client-side validation for forms marked with data-validate="true"
+    // 1. Mobile sidebar drawer toggle
+    const sidebar = document.getElementById('app-sidebar');
+    const sidebarToggle = document.getElementById('sidebar-toggle');
+    const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+
+    function closeSidebar() {
+        if (!sidebar) {
+            return;
+        }
+        sidebar.classList.remove('is-open');
+        if (sidebarBackdrop) {
+            sidebarBackdrop.classList.remove('is-open');
+        }
+        if (sidebarToggle) {
+            sidebarToggle.setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    if (sidebar && sidebarToggle) {
+        sidebarToggle.addEventListener('click', function () {
+            const isOpen = sidebar.classList.toggle('is-open');
+            if (sidebarBackdrop) {
+                sidebarBackdrop.classList.toggle('is-open', isOpen);
+            }
+            sidebarToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        });
+    }
+
+    if (sidebarBackdrop) {
+        sidebarBackdrop.addEventListener('click', closeSidebar);
+    }
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            closeSidebar();
+        }
+    });
+
+    // 2. Dismissible alert banners
+    document.querySelectorAll('.tb-alert-close').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const alert = button.closest('.tb-alert');
+            if (alert) {
+                alert.remove();
+            }
+        });
+    });
+
+    // 3. Password visibility toggle buttons
+    document.querySelectorAll('.js-toggle-password').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const targetId = button.getAttribute('data-target');
+            const input = targetId ? document.getElementById(targetId) : null;
+            if (!input) {
+                return;
+            }
+            const nextType = input.type === 'password' ? 'text' : 'password';
+            input.type = nextType;
+            button.textContent = nextType === 'password' ? 'Show' : 'Hide';
+        });
+    });
+
+    // 4. Local demo credential quick-fill buttons
+    document.querySelectorAll('.js-demo-fill').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const emailInput = document.getElementById('email');
+            const passwordInput = document.getElementById('password');
+            if (emailInput) {
+                emailInput.value = button.getAttribute('data-email') || '';
+                clearFieldError(emailInput);
+            }
+            if (passwordInput) {
+                passwordInput.value = button.getAttribute('data-password') || '';
+                clearFieldError(passwordInput);
+            }
+        });
+    });
+
+    // 5. File picker preview on shared documents form
+    const fileInput = document.getElementById('doc-file');
+    const fileLabel = document.getElementById('doc-file-preview');
+    if (fileInput && fileLabel) {
+        fileInput.addEventListener('change', function () {
+            if (fileInput.files && fileInput.files[0]) {
+                const file = fileInput.files[0];
+                const mb = (file.size / (1024 * 1024)).toFixed(2);
+                fileLabel.textContent = file.name + ' (' + mb + ' MB)';
+            } else {
+                fileLabel.textContent = 'No file chosen yet (max 10 MB)';
+            }
+        });
+    }
+
+    // 6. Declarative client-side validation for forms marked with data-validate="true"
     document.querySelectorAll('form[data-validate="true"]').forEach(function (form) {
         form.addEventListener('submit', function (event) {
             let valid = true;
@@ -79,7 +172,7 @@
         });
     });
 
-    // 2. AJAX comment submission using Laravel X-CSRF-TOKEN header
+    // 7. AJAX comment submission using Laravel X-CSRF-TOKEN header
     const ajaxCommentForm = document.getElementById('ajax-comment-form');
     if (ajaxCommentForm) {
         ajaxCommentForm.addEventListener('submit', async function (event) {
@@ -126,13 +219,14 @@
                         emptyNote.remove();
                     }
                     const item = document.createElement('div');
-                    item.className = 'tb-card';
+                    item.className = 'tb-card card';
                     item.style.marginBottom = '0.75rem';
 
                     const meta = document.createElement('div');
                     meta.className = 'tb-muted';
-                    meta.style.marginBottom = '0.25rem';
+                    meta.style.marginBottom = '0.3rem';
                     const strong = document.createElement('strong');
+                    strong.style.color = 'var(--tb-ink)';
                     strong.textContent = data.comment.author || 'Staff';
                     meta.appendChild(strong);
                     meta.appendChild(document.createTextNode(' · ' + (data.comment.created_at || 'just now')));

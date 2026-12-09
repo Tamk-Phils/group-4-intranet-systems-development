@@ -4,11 +4,14 @@
 
 @section('content')
 <div class="tb-page-header">
-    <h1 class="tb-page-title">Edit Announcement</h1>
+    <div>
+        <h1 class="tb-page-title">Edit Announcement</h1>
+        <p class="tb-page-subtitle">Update the notice content, category, or target department.</p>
+    </div>
     <a href="{{ route('announcements.show', $announcement) }}" class="tb-btn tb-btn-secondary">Cancel</a>
 </div>
 
-<div class="tb-card" style="max-width: 760px;">
+<div class="tb-card" style="max-width: 780px;">
     <form method="POST" action="{{ route('announcements.update', $announcement) }}" data-validate="true" novalidate>
         @csrf
         @method('PUT')
@@ -47,7 +50,7 @@
 
         @if (auth()->user()->isManagerOrAdmin())
             <div class="tb-form-group">
-                <label style="display:inline-flex; align-items:center; gap:0.4rem;">
+                <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.9rem;">
                     <input type="hidden" name="is_pinned" value="0">
                     <input type="checkbox" name="is_pinned" value="1" @checked(old('is_pinned', $announcement->is_pinned))>
                     Pin announcement to top

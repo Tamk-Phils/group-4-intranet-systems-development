@@ -6,18 +6,17 @@
 <div class="tb-page-header">
     <div>
         <h1 class="tb-page-title">Company Departments</h1>
-        <p class="tb-muted" style="margin:0.25rem 0 0;">Organizational units across the intranet.</p>
+        <p class="tb-page-subtitle">Organizational units, department heads, and active staffing counts.</p>
     </div>
 </div>
 
-<div class="tb-grid tb-grid-2">
-    <div class="tb-card tb-table-wrap">
-        <h2 style="margin-top:0; font-size:1.1rem;">All Departments</h2>
+<div class="tb-split-main">
+    <div class="tb-card tb-card-flush tb-table-wrap">
         <table class="tb-table">
             <thead>
                 <tr>
                     <th>Code</th>
-                    <th>Name</th>
+                    <th>Department</th>
                     <th>Head</th>
                     <th>Staff</th>
                     @if (auth()->user()->isAdmin())
@@ -28,15 +27,15 @@
             <tbody>
                 @forelse ($departments as $department)
                     <tr>
-                        <td><span class="tb-badge tb-badge-blue">{{ $department->code }}</span></td>
+                        <td><span class="tb-badge tb-badge-indigo">{{ $department->code }}</span></td>
                         <td>
                             <strong>{{ $department->name }}</strong>
                             @if ($department->description)
-                                <div class="tb-muted" style="font-size:0.82rem;">{{ $department->description }}</div>
+                                <div class="tb-muted" style="font-size:0.8rem;">{{ $department->description }}</div>
                             @endif
                         </td>
                         <td>{{ $department->head_name ?? '—' }}</td>
-                        <td>{{ $department->employees_count }}</td>
+                        <td><span class="tb-badge tb-badge-teal">{{ $department->employees_count }}</span></td>
                         @if (auth()->user()->isAdmin())
                             <td>
                                 <form method="POST" action="{{ route('departments.destroy', $department) }}" onsubmit="return confirm('Delete this department?');">
@@ -48,7 +47,7 @@
                         @endif
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="tb-muted">No departments configured yet.</td></tr>
+                    <tr><td colspan="5" class="tb-muted" style="text-align:center; padding:2rem;">No departments configured yet.</td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -56,7 +55,8 @@
 
     @if (auth()->user()->isAdmin())
         <div class="tb-card">
-            <h2 style="margin-top:0; font-size:1.1rem;">Create Department</h2>
+            <h2 style="margin-top:0; font-size:1.15rem; margin-bottom:0.25rem;">Create Department</h2>
+            <p class="tb-muted" style="margin-top:0; margin-bottom:1.1rem; font-size:0.84rem;">Add a new organizational unit.</p>
             <form method="POST" action="{{ route('departments.store') }}" data-validate="true" novalidate>
                 @csrf
 
@@ -80,7 +80,7 @@
                     <textarea id="description" name="description" rows="3" class="tb-textarea">{{ old('description') }}</textarea>
                 </div>
 
-                <button type="submit" class="tb-btn tb-btn-primary">Add Department</button>
+                <button type="submit" class="tb-btn tb-btn-primary" style="width:100%;">Add Department</button>
             </form>
         </div>
     @endif

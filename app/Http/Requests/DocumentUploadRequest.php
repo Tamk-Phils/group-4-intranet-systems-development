@@ -27,6 +27,7 @@ class DocumentUploadRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:1000'],
             'category' => ['required', Rule::in(['policy', 'handbook', 'template', 'report', 'other'])],
             'department_id' => ['nullable', 'integer', 'exists:departments,id'],
+            'is_public_to_staff' => ['sometimes', 'boolean'],
             'file' => [
                 'required',
                 'file',

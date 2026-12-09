@@ -5,16 +5,16 @@
 @section('content')
 <div class="tb-page-header">
     <div>
-        <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.4rem;">
+        <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.45rem;">
             @if ($announcement->is_pinned)
                 <span class="tb-badge tb-badge-amber">Pinned</span>
             @endif
-            <span class="tb-badge tb-badge-blue">{{ ucfirst($announcement->category) }}</span>
-            <span class="tb-badge">{{ $announcement->department?->name ?? 'All Staff' }}</span>
+            <span class="tb-badge {{ $announcement->category === 'urgent' ? 'tb-badge-red' : 'tb-badge-teal' }}">{{ ucfirst($announcement->category) }}</span>
+            <span class="tb-badge tb-badge-indigo">{{ $announcement->department?->name ?? 'All Staff' }}</span>
         </div>
         <h1 class="tb-page-title">{{ $announcement->title }}</h1>
-        <p class="tb-muted" style="margin:0.25rem 0 0;">
-            By {{ $announcement->author?->name ?? 'Staff' }}
+        <p class="tb-page-subtitle">
+            By <strong>{{ $announcement->author?->name ?? 'Staff' }}</strong>
             @if ($announcement->author?->job_title)
                 ({{ $announcement->author->job_title }})
             @endif
@@ -22,8 +22,9 @@
         </p>
     </div>
 
-    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-        <a href="{{ route('announcements.index') }}" class="tb-btn tb-btn-secondary">Back to Notice Board</a>
+    <div class="no-print" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <button type="button" onclick="window.print()" class="tb-btn tb-btn-secondary">Print Notice</button>
+        <a href="{{ route('announcements.index') }}" class="tb-btn tb-btn-secondary">&larr; Notice Board</a>
         @if (auth()->user()->isManagerOrAdmin() || auth()->id() === $announcement->user_id)
             <a href="{{ route('announcements.edit', $announcement) }}" class="tb-btn tb-btn-primary">Edit</a>
             <form method="POST" action="{{ route('announcements.destroy', $announcement) }}" onsubmit="return confirm('Delete this announcement?');">
@@ -35,30 +36,30 @@
     </div>
 </div>
 
-<article class="tb-card" style="margin-bottom: 1.5rem;">
-    <div style="white-space: pre-line;">{{ $announcement->body }}</div>
+<article class="tb-card card notice-card tb-notice-card tb-notice-{{ $announcement->category }}" style="margin-bottom: 1.5rem; padding: 1.5rem;">
+    <div style="white-space: pre-line; font-size: 0.98rem; line-height: 1.7; color: var(--tb-ink);">{{ $announcement->body }}</div>
 </article>
 
 <section aria-labelledby="comments-heading">
-    <h2 id="comments-heading" style="font-size:1.15rem; margin-bottom:0.75rem;">Comments &amp; Acknowledgments</h2>
+    <h2 id="comments-heading" style="font-size:1.15rem; margin-bottom:0.85rem;">Comments &amp; Acknowledgments</h2>
 
-    <div class="tb-card" style="margin-bottom: 1rem;">
+    <div class="tb-card no-print" style="margin-bottom: 1rem;">
         <form id="ajax-comment-form" method="POST" action="{{ route('announcements.comments.store', $announcement) }}" novalidate>
             @csrf
             <div class="tb-form-group" style="margin-bottom:0.75rem;">
-                <label for="comment-body" class="tb-label">Add a Comment</label>
+                <label for="comment-body" class="tb-label">Add a Comment or Acknowledgment</label>
                 <textarea id="comment-body" name="body" rows="3" class="tb-textarea" required placeholder="Acknowledge or reply to this announcement..."></textarea>
             </div>
-            <p id="ajax-comment-status" class="tb-muted" style="display:none; color: var(--tb-success); margin: 0 0 0.5rem;" role="status"></p>
+            <p id="ajax-comment-status" class="tb-muted" style="display:none; color: var(--tb-success); margin: 0 0 0.5rem; font-weight:600;" role="status"></p>
             <button type="submit" class="tb-btn tb-btn-primary tb-btn-sm">Post Comment</button>
         </form>
     </div>
 
     <div id="comments-list">
         @forelse ($announcement->comments as $comment)
-            <div class="tb-card" style="margin-bottom: 0.75rem;">
-                <div class="tb-muted" style="margin-bottom: 0.25rem;">
-                    <strong>{{ $comment->author?->name ?? 'Staff' }}</strong> &middot; {{ $comment->created_at?->diffForHumans() }}
+            <div class="tb-card card" style="margin-bottom: 0.75rem;">
+                <div class="tb-muted" style="margin-bottom: 0.3rem;">
+                    <strong style="color:var(--tb-ink);">{{ $comment->author?->name ?? 'Staff' }}</strong> &middot; {{ $comment->created_at?->diffForHumans() }}
                 </div>
                 <p style="margin:0;">{{ $comment->body }}</p>
             </div>

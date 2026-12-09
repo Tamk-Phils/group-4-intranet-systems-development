@@ -24,8 +24,10 @@ class DocumentController extends Controller
     {
         $category = trim((string) $request->query('category', ''));
         $search = trim((string) $request->query('q', ''));
+        $user = $request->user();
 
         $documents = Document::query()
+            ->visibleTo($user)
             ->with(['uploader:id,name', 'department:id,name,code'])
             ->when($category !== '', fn (Builder $q): Builder => $q->where('category', $category))
             ->when($search !== '', function (Builder $q) use ($search): void {
@@ -77,7 +79,7 @@ class DocumentController extends Controller
             'mime_type' => (string) ($file->getMimeType() ?? 'application/octet-stream'),
             'file_size' => (int) $file->getSize(),
             'download_count' => 0,
-            'is_public_to_staff' => true,
+            'is_public_to_staff' => $request->boolean('is_public_to_staff', true),
         ]);
 
         Log::channel('teamboard')->info('Document uploaded', [
@@ -93,8 +95,14 @@ class DocumentController extends Controller
     /**
      * Download a shared document with authorization and download tracking.
      */
-    public function download(Document $document): StreamedResponse
+    public function download(Request $request, Document $document): StreamedResponse
     {
+        $user = $request->user();
+
+        if ($user === null || ! $document->isAccessibleBy($user)) {
+            abort(403, 'You do not have permission to download this document.');
+        }
+
         if (! Storage::disk('local')->exists($document->storage_path)) {
             abort(404, 'Stored document file not found.');
         }

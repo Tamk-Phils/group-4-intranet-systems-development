@@ -4,11 +4,14 @@
 
 @section('content')
 <div class="tb-page-header">
-    <h1 class="tb-page-title">Add Staff Member</h1>
-    <a href="{{ route('employees.index') }}" class="tb-btn tb-btn-secondary">Back to Directory</a>
+    <div>
+        <h1 class="tb-page-title">Add Staff Member</h1>
+        <p class="tb-page-subtitle">Create a new employee account and assign their department and role.</p>
+    </div>
+    <a href="{{ route('employees.index') }}" class="tb-btn tb-btn-secondary">&larr; Back to Directory</a>
 </div>
 
-<div class="tb-card" style="max-width: 720px;">
+<div class="tb-card" style="max-width: 760px;">
     <form method="POST" action="{{ route('employees.store') }}" data-validate="true" novalidate>
         @csrf
 
@@ -25,11 +28,11 @@
 
         <div class="tb-grid tb-grid-2">
             <div class="tb-form-group">
-                <label for="password" class="tb-label">Initial Password</label>
+                <label for="password" class="tb-label">Initial Password (min 8 chars)</label>
                 <input id="password" name="password" type="password" class="tb-input" required data-minlength="8">
             </div>
             <div class="tb-form-group">
-                <label for="role" class="tb-label">Role</label>
+                <label for="role" class="tb-label">Intranet Role</label>
                 <select id="role" name="role" class="tb-select" required>
                     <option value="employee" @selected(old('role') === 'employee')>Employee</option>
                     <option value="manager" @selected(old('role') === 'manager')>Manager</option>
@@ -73,7 +76,7 @@
         </div>
 
         <div class="tb-form-group">
-            <label style="display:inline-flex; align-items:center; gap:0.4rem;">
+            <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.9rem;">
                 <input type="checkbox" name="is_active" value="1" checked>
                 Active employee account
             </label>

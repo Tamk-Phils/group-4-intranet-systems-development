@@ -4,11 +4,14 @@
 
 @section('content')
 <div class="tb-page-header">
-    <h1 class="tb-page-title">Edit Profile: {{ $employee->name }}</h1>
-    <a href="{{ route('employees.show', $employee) }}" class="tb-btn tb-btn-secondary">Back to Profile</a>
+    <div>
+        <h1 class="tb-page-title">Edit Profile: {{ $employee->name }}</h1>
+        <p class="tb-page-subtitle">Update contact details, office location, and credentials.</p>
+    </div>
+    <a href="{{ route('employees.show', $employee) }}" class="tb-btn tb-btn-secondary">&larr; Back to Profile</a>
 </div>
 
-<div class="tb-card" style="max-width: 720px;">
+<div class="tb-card" style="max-width: 760px;">
     <form method="POST" action="{{ route('employees.update', $employee) }}" data-validate="true" novalidate>
         @csrf
         @method('PUT')
@@ -69,7 +72,7 @@
             </div>
 
             <div class="tb-form-group">
-                <label style="display:inline-flex; align-items:center; gap:0.4rem;">
+                <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.9rem;">
                     <input type="hidden" name="is_active" value="0">
                     <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $employee->is_active))>
                     Active account

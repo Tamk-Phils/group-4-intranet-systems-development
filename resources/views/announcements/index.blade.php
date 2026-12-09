@@ -6,13 +6,22 @@
 <div class="tb-page-header">
     <div>
         <h1 class="tb-page-title">Internal Notice Board</h1>
-        <p class="tb-muted" style="margin:0.25rem 0 0;">Company-wide and department announcements.</p>
+        <p class="tb-page-subtitle">Company-wide briefings, department notices, and policy updates.</p>
     </div>
     <a href="{{ route('announcements.create') }}" class="tb-btn tb-btn-primary">+ Post Announcement</a>
 </div>
 
+<div class="tb-filter-pills" role="navigation" aria-label="Filter announcements by category">
+    <a href="{{ route('announcements.index', array_filter(['q' => $search])) }}" class="tb-pill {{ $selectedCategory === '' ? 'active' : '' }}">All Notices</a>
+    @foreach (['general', 'urgent', 'policy', 'event', 'it'] as $cat)
+        <a href="{{ route('announcements.index', array_filter(['category' => $cat, 'q' => $search])) }}" class="tb-pill {{ $selectedCategory === $cat ? 'active' : '' }}">
+            {{ ucfirst($cat) }}
+        </a>
+    @endforeach
+</div>
+
 <div class="tb-card" style="margin-bottom: 1.25rem;">
-    <form method="GET" action="{{ route('announcements.index') }}" style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:end;">
+    <form method="GET" action="{{ route('announcements.index') }}" style="display:flex; gap:0.85rem; flex-wrap:wrap; align-items:end;">
         <div style="flex:2; min-width:220px;">
             <label for="q" class="tb-label">Search Notices</label>
             <input id="q" name="q" type="search" value="{{ $search }}" class="tb-input" placeholder="Search title or content...">
@@ -27,7 +36,7 @@
             </select>
         </div>
         <div style="display:flex; gap:0.5rem;">
-            <button type="submit" class="tb-btn tb-btn-primary">Filter</button>
+            <button type="submit" class="tb-btn tb-btn-navy">Filter</button>
             <a href="{{ route('announcements.index') }}" class="tb-btn tb-btn-secondary">Reset</a>
         </div>
     </form>
@@ -35,41 +44,43 @@
 
 <div class="tb-grid" style="gap: 1rem;">
     @forelse ($announcements as $announcement)
-        <article class="tb-card">
+        <article class="tb-card card notice-card tb-notice-card tb-notice-{{ $announcement->category }}">
             <div style="display:flex; justify-content:space-between; align-items:start; gap:1rem; flex-wrap:wrap;">
-                <div>
-                    <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.4rem;">
+                <div style="flex:1; min-width:240px;">
+                    <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.45rem;">
                         @if ($announcement->is_pinned)
                             <span class="tb-badge tb-badge-amber">Pinned</span>
                         @endif
-                        <span class="tb-badge {{ $announcement->category === 'urgent' ? 'tb-badge-red' : 'tb-badge-blue' }}">
+                        <span class="tb-badge {{ $announcement->category === 'urgent' ? 'tb-badge-red' : 'tb-badge-teal' }}">
                             {{ ucfirst($announcement->category) }}
                         </span>
-                        <span class="tb-badge">{{ $announcement->department?->name ?? 'All Staff' }}</span>
+                        <span class="tb-badge tb-badge-indigo">{{ $announcement->department?->name ?? 'All Staff' }}</span>
                     </div>
-                    <h2 style="margin:0.2rem 0 0.35rem; font-size:1.2rem;">
-                        <a href="{{ route('announcements.show', $announcement) }}" style="color:var(--tb-text); text-decoration:none;">
+                    <h2 style="margin:0.15rem 0 0.4rem; font-size:1.18rem;">
+                        <a href="{{ route('announcements.show', $announcement) }}" style="color:var(--tb-ink); text-decoration:none;">
                             {{ $announcement->title }}
                         </a>
                     </h2>
-                    <p style="margin:0 0 0.6rem;">{{ \Illuminate\Support\Str::limit($announcement->body, 220) }}</p>
-                    <div class="tb-muted" style="font-size:0.84rem;">
+                    <p style="margin:0 0 0.7rem; color:var(--tb-ink-2); font-size:0.93rem;">{{ \Illuminate\Support\Str::limit($announcement->body, 220) }}</p>
+                    <div class="tb-muted" style="font-size:0.82rem;">
                         Posted by <strong>{{ $announcement->author?->name ?? 'Staff' }}</strong>
                         &middot; {{ $announcement->published_at?->diffForHumans() ?? $announcement->created_at?->diffForHumans() }}
                         &middot; {{ $announcement->comments_count }} {{ \Illuminate\Support\Str::plural('comment', $announcement->comments_count) }}
                     </div>
                 </div>
-                <a href="{{ route('announcements.show', $announcement) }}" class="tb-btn tb-btn-secondary tb-btn-sm">Read More</a>
+                <a href="{{ route('announcements.show', $announcement) }}" class="tb-btn tb-btn-secondary tb-btn-sm">Read More &rarr;</a>
             </div>
         </article>
     @empty
         <div class="tb-card">
-            <p class="tb-muted" style="margin:0;">No announcements found matching your criteria.</p>
+            <p class="tb-muted" style="margin:0; text-align:center; padding:1rem;">No announcements found matching your criteria.</p>
         </div>
     @endforelse
 </div>
 
-<div style="margin-top: 1.25rem;">
-    {{ $announcements->links() }}
-</div>
+@if ($announcements->hasPages())
+    <div style="margin-top: 1.25rem;">
+        {{ $announcements->links() }}
+    </div>
+@endif
 @endsection

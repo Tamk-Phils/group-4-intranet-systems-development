@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Document;
 use App\Models\User;
 use App\Services\SupabaseService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
@@ -15,13 +16,15 @@ class DashboardController extends Controller
     /**
      * Display the TeamBoard intranet overview dashboard.
      */
-    public function index(SupabaseService $supabase): View
+    public function index(Request $request, SupabaseService $supabase): View
     {
+        $user = $request->user();
+
         $stats = [
             'employees_count' => User::query()->active()->count(),
             'departments_count' => Department::query()->count(),
             'announcements_count' => Announcement::query()->active()->count(),
-            'documents_count' => Document::query()->count(),
+            'documents_count' => Document::query()->visibleTo($user)->count(),
         ];
 
         $recentAnnouncements = Announcement::query()
@@ -32,6 +35,7 @@ class DashboardController extends Controller
             ->get();
 
         $recentDocuments = Document::query()
+            ->visibleTo($user)
             ->with(['uploader:id,name', 'department:id,name,code'])
             ->latest()
             ->take(5)

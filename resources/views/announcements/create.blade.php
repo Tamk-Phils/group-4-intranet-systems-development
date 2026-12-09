@@ -4,17 +4,20 @@
 
 @section('content')
 <div class="tb-page-header">
-    <h1 class="tb-page-title">Post New Announcement</h1>
-    <a href="{{ route('announcements.index') }}" class="tb-btn tb-btn-secondary">Back to Notice Board</a>
+    <div>
+        <h1 class="tb-page-title">Post New Announcement</h1>
+        <p class="tb-page-subtitle">Publish a company-wide or department-specific briefing to the notice board.</p>
+    </div>
+    <a href="{{ route('announcements.index') }}" class="tb-btn tb-btn-secondary">&larr; Back to Notice Board</a>
 </div>
 
-<div class="tb-card" style="max-width: 760px;">
+<div class="tb-card" style="max-width: 780px;">
     <form method="POST" action="{{ route('announcements.store') }}" data-validate="true" novalidate>
         @csrf
 
         <div class="tb-form-group">
             <label for="title" class="tb-label">Announcement Title</label>
-            <input id="title" name="title" type="text" value="{{ old('title') }}" class="tb-input" required data-minlength="3">
+            <input id="title" name="title" type="text" value="{{ old('title') }}" class="tb-input" placeholder="e.g. Scheduled Intranet Maintenance Window" required data-minlength="3">
         </div>
 
         <div class="tb-grid tb-grid-2">
@@ -52,7 +55,7 @@
 
             @if (auth()->user()->isManagerOrAdmin())
                 <div class="tb-form-group" style="display:flex; align-items:center; padding-top:1.6rem;">
-                    <label style="display:inline-flex; align-items:center; gap:0.4rem;">
+                    <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.9rem;">
                         <input type="checkbox" name="is_pinned" value="1" @checked(old('is_pinned'))>
                         Pin announcement to top
                     </label>

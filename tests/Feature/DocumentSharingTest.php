@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Department;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -77,5 +78,56 @@ class DocumentSharingTest extends TestCase
 
         $this->assertDatabaseMissing('documents', ['id' => $document->id]);
         Storage::disk('local')->assertMissing('teamboard-documents/test.txt');
+    }
+
+    public function test_department_and_visibility_restrictions_are_enforced_on_list_and_download(): void
+    {
+        Storage::fake('local');
+        $hr = Department::factory()->create(['name' => 'HR', 'code' => 'HR']);
+        $it = Department::factory()->create(['name' => 'IT', 'code' => 'IT']);
+
+        $hrStaff = User::factory()->create(['department_id' => $hr->id, 'role' => 'employee']);
+        $itStaff = User::factory()->create(['department_id' => $it->id, 'role' => 'employee']);
+        $admin = User::factory()->admin()->create(['department_id' => $it->id]);
+
+        Storage::disk('local')->put('teamboard-documents/hr-salaries.pdf', 'confidential');
+        $hrDoc = Document::factory()->create([
+            'user_id' => $hrStaff->id,
+            'department_id' => $hr->id,
+            'title' => 'HR Confidential Payroll',
+            'storage_path' => 'teamboard-documents/hr-salaries.pdf',
+            'is_public_to_staff' => true,
+        ]);
+
+        Storage::disk('local')->put('teamboard-documents/private-draft.pdf', 'draft');
+        $privateDoc = Document::factory()->create([
+            'user_id' => $hrStaff->id,
+            'department_id' => null,
+            'title' => 'Uploader Private Draft',
+            'storage_path' => 'teamboard-documents/private-draft.pdf',
+            'is_public_to_staff' => false,
+        ]);
+
+        $this->actingAs($itStaff)
+            ->get(route('documents.index'))
+            ->assertOk()
+            ->assertDontSee('HR Confidential Payroll')
+            ->assertDontSee('Uploader Private Draft');
+
+        $this->actingAs($itStaff)
+            ->get(route('documents.download', $hrDoc))
+            ->assertForbidden();
+
+        $this->actingAs($itStaff)
+            ->get(route('documents.download', $privateDoc))
+            ->assertForbidden();
+
+        $this->actingAs($hrStaff)
+            ->get(route('documents.download', $hrDoc))
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->get(route('documents.download', $hrDoc))
+            ->assertOk();
     }
 }

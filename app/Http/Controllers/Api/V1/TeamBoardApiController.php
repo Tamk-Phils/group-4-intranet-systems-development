@@ -11,6 +11,7 @@ use App\Models\Document;
 use App\Models\User;
 use App\Services\SupabaseService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class TeamBoardApiController extends Controller
@@ -44,11 +45,12 @@ class TeamBoardApiController extends Controller
     }
 
     /**
-     * Return shared document metadata list.
+     * Return shared document metadata list visible to the authenticated user.
      */
-    public function documents(): AnonymousResourceCollection
+    public function documents(Request $request): AnonymousResourceCollection
     {
         $documents = Document::query()
+            ->visibleTo($request->user())
             ->with(['uploader:id,name', 'department:id,name,code'])
             ->latest()
             ->paginate(20);
