@@ -199,7 +199,10 @@
                         {{ $actor->isSuperAdmin() ? 'Full role & account control across all staff and administrators.' : 'Manage employee and department head accounts (Super Admin & Admin accounts are protected).' }}
                     </p>
                 </div>
-                <a href="{{ route('employees.create') }}" class="tb-btn tb-btn-primary tb-btn-sm">+ Create User</a>
+                <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+                    <input id="admin-user-search" type="search" class="tb-input" placeholder="Filter users by name, ID, dept..." aria-label="Filter users in table" style="width:230px; padding:0.38rem 0.65rem; font-size:12.5px;">
+                    <a href="{{ route('employees.create') }}" class="tb-btn tb-btn-primary tb-btn-sm">+ Create User</a>
+                </div>
             </div>
 
             <table class="tb-table">
@@ -213,16 +216,21 @@
                         <th>Controls</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="admin-users-tbody">
                     @foreach ($users as $managedUser)
                         @php
                             $canAssignThisRole = $actor->can('assignRole', $managedUser);
                             $canManageThisStatus = $actor->can('manageStatus', $managedUser);
                         @endphp
-                        <tr>
+                        <tr data-user-search="{{ strtolower($managedUser->name.' '.$managedUser->email.' '.($managedUser->employee_code ?? '').' '.($managedUser->department?->code ?? '').' '.$managedUser->roleLabel()) }}">
                             <td>
                                 <a href="{{ route('employees.show', $managedUser) }}" style="font-weight:600; text-decoration:none; color:var(--tb-ink);">{{ $managedUser->name }}</a>
-                                <div class="tb-muted" style="font-size:11.5px;">{{ $managedUser->email }}</div>
+                                <div class="tb-muted" style="font-size:11.5px;">
+                                    @if ($managedUser->employee_code)
+                                        <code>{{ $managedUser->employee_code }}</code> &middot;
+                                    @endif
+                                    {{ $managedUser->email }}
+                                </div>
                             </td>
                             <td>{{ $managedUser->department?->code ?? '—' }}</td>
                             <td>

@@ -644,4 +644,17 @@
             viewTableBtn.classList.remove('active');
         });
     }
+
+    // 12. Admin Users & Roles live search filter
+    const adminUserSearch = document.getElementById('admin-user-search');
+    const adminUsersTbody = document.getElementById('admin-users-tbody');
+    if (adminUserSearch && adminUsersTbody) {
+        adminUserSearch.addEventListener('input', function () {
+            const q = (adminUserSearch.value || '').trim().toLowerCase();
+            adminUsersTbody.querySelectorAll('tr[data-user-search]').forEach(function (row) {
+                const hay = row.getAttribute('data-user-search') || '';
+                row.style.display = q === '' || hay.includes(q) ? '' : 'none';
+            });
+        });
+    }
 })();

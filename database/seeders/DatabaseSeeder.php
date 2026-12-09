@@ -17,7 +17,7 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database with RBAC roles, permissions, and starter data.
+     * Seed the application's database with RBAC roles, permissions, departments, and staff accounts.
      */
     public function run(): void
     {
@@ -47,6 +47,24 @@ class DatabaseSeeder extends Seeder
                 'name' => 'Operations',
                 'description' => 'Facilities, scheduling, and day-to-day business operations.',
                 'head_name' => 'Daniel Ndi',
+            ]
+        );
+
+        $finDept = Department::query()->firstOrCreate(
+            ['code' => 'FIN'],
+            [
+                'name' => 'Finance & Accounts',
+                'description' => 'Budgeting, payroll administration, procurement, and internal audit.',
+                'head_name' => 'Ekaette Bassey',
+            ]
+        );
+
+        $acadDept = Department::query()->firstOrCreate(
+            ['code' => 'ACAD'],
+            [
+                'name' => 'Academic Registry',
+                'description' => 'Academic scheduling, faculty coordination, and student records.',
+                'head_name' => 'Prof. Emeka Okafor',
             ]
         );
 
@@ -157,10 +175,190 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        $finHead = User::query()->firstOrCreate(
+            ['email' => 'ekaette.bassey@teamboard.local'],
+            [
+                'employee_code' => 'EMP-0006',
+                'name' => 'Ekaette Bassey',
+                'password' => Hash::make('Password123!'),
+                'role' => User::ROLE_DEPARTMENT_HEAD,
+                'department_id' => $finDept->id,
+                'manager_id' => $superAdmin->id,
+                'job_title' => 'Finance Department Head',
+                'phone' => '+234 803 410 1006',
+                'office_location' => 'Finance Wing - Room 102',
+                'bio' => 'Leads institutional budgeting, payroll operations, and audit compliance.',
+                'hired_at' => '2023-04-18',
+                'is_active' => true,
+                'approval_status' => 'approved',
+                'approved_by' => $superAdmin->id,
+                'approved_at' => now(),
+                'email_verified_at' => now(),
+            ]
+        );
+
+        $acadHead = User::query()->firstOrCreate(
+            ['email' => 'emeka.okafor@teamboard.local'],
+            [
+                'employee_code' => 'EMP-0007',
+                'name' => 'Prof. Emeka Okafor',
+                'password' => Hash::make('Password123!'),
+                'role' => User::ROLE_DEPARTMENT_HEAD,
+                'department_id' => $acadDept->id,
+                'manager_id' => $superAdmin->id,
+                'job_title' => 'Academic Registrar',
+                'phone' => '+234 803 410 1007',
+                'office_location' => 'Senate Building - Room 210',
+                'bio' => 'Coordinates academic calendars, faculty timetables, and registry policy.',
+                'hired_at' => '2022-09-05',
+                'is_active' => true,
+                'approval_status' => 'approved',
+                'approved_by' => $superAdmin->id,
+                'approved_at' => now(),
+                'email_verified_at' => now(),
+            ]
+        );
+
+        $additionalEmployees = [
+            [
+                'email' => 'samuel.ekpo@teamboard.local',
+                'employee_code' => 'EMP-0008',
+                'name' => 'Samuel Ekpo',
+                'role' => User::ROLE_EMPLOYEE,
+                'department_id' => $itDept->id,
+                'manager_id' => $admin->id,
+                'job_title' => 'Network & Systems Engineer',
+                'phone' => '+234 803 410 1008',
+                'office_location' => 'IT Centre - Room 104',
+                'bio' => 'Maintains campus network switches, servers, and intranet uptime.',
+                'hired_at' => '2024-01-15',
+            ],
+            [
+                'email' => 'miriam.udom@teamboard.local',
+                'employee_code' => 'EMP-0009',
+                'name' => 'Miriam Udom',
+                'role' => User::ROLE_EMPLOYEE,
+                'department_id' => $itDept->id,
+                'manager_id' => $admin->id,
+                'job_title' => 'Helpdesk & Support Analyst',
+                'phone' => '+234 803 410 1009',
+                'office_location' => 'IT Centre - Desk 3',
+                'bio' => 'Provides frontline IT support and device provisioning for staff.',
+                'hired_at' => '2024-05-08',
+            ],
+            [
+                'email' => 'tunde.adeyemi@teamboard.local',
+                'employee_code' => 'EMP-0010',
+                'name' => 'Tunde Adeyemi',
+                'role' => User::ROLE_EMPLOYEE,
+                'department_id' => $hrDept->id,
+                'manager_id' => $hrHead->id,
+                'job_title' => 'Talent & Welfare Officer',
+                'phone' => '+234 803 410 1010',
+                'office_location' => 'Admin Block - Room 207',
+                'bio' => 'Supports staff training programs, leave records, and welfare.',
+                'hired_at' => '2024-03-22',
+            ],
+            [
+                'email' => 'nsikak.essien@teamboard.local',
+                'employee_code' => 'EMP-0011',
+                'name' => 'Nsikak Essien',
+                'role' => User::ROLE_EMPLOYEE,
+                'department_id' => $opsDept->id,
+                'manager_id' => $opsHead->id,
+                'job_title' => 'Facilities & Logistics Officer',
+                'phone' => '+234 803 410 1011',
+                'office_location' => 'Main Annex - Room 108',
+                'bio' => 'Coordinates lecture hall readiness, equipment logistics, and maintenance.',
+                'hired_at' => '2023-11-11',
+            ],
+            [
+                'email' => 'blessing.inyang@teamboard.local',
+                'employee_code' => 'EMP-0012',
+                'name' => 'Blessing Inyang',
+                'role' => User::ROLE_EMPLOYEE,
+                'department_id' => $opsDept->id,
+                'manager_id' => $opsHead->id,
+                'job_title' => 'Procurement Coordinator',
+                'phone' => '+234 803 410 1012',
+                'office_location' => 'Main Annex - Room 110',
+                'bio' => 'Handles internal supply requisitions and vendor coordination.',
+                'hired_at' => '2024-07-01',
+            ],
+            [
+                'email' => 'chinedu.eze@teamboard.local',
+                'employee_code' => 'EMP-0013',
+                'name' => 'Chinedu Eze',
+                'role' => User::ROLE_EMPLOYEE,
+                'department_id' => $finDept->id,
+                'manager_id' => $finHead->id,
+                'job_title' => 'Payroll & Accounts Officer',
+                'phone' => '+234 803 410 1013',
+                'office_location' => 'Finance Wing - Room 105',
+                'bio' => 'Processes monthly staff payroll and expense reimbursements.',
+                'hired_at' => '2023-08-29',
+            ],
+            [
+                'email' => 'esther.akpan@teamboard.local',
+                'employee_code' => 'EMP-0014',
+                'name' => 'Esther Akpan',
+                'role' => User::ROLE_EMPLOYEE,
+                'department_id' => $finDept->id,
+                'manager_id' => $finHead->id,
+                'job_title' => 'Internal Audit Analyst',
+                'phone' => '+234 803 410 1014',
+                'office_location' => 'Finance Wing - Room 107',
+                'bio' => 'Audits departmental expenditures and financial compliance documents.',
+                'hired_at' => '2024-04-14',
+            ],
+            [
+                'email' => 'iniobong.udoh@teamboard.local',
+                'employee_code' => 'EMP-0015',
+                'name' => 'Iniobong Udoh',
+                'role' => User::ROLE_EMPLOYEE,
+                'department_id' => $acadDept->id,
+                'manager_id' => $acadHead->id,
+                'job_title' => 'Examinations & Records Officer',
+                'phone' => '+234 803 410 1015',
+                'office_location' => 'Senate Building - Room 214',
+                'bio' => 'Maintains examination schedules and academic transcript records.',
+                'hired_at' => '2024-02-05',
+            ],
+            [
+                'email' => 'fatima.bello@teamboard.local',
+                'employee_code' => 'EMP-0016',
+                'name' => 'Fatima Bello',
+                'role' => User::ROLE_EMPLOYEE,
+                'department_id' => $acadDept->id,
+                'manager_id' => $acadHead->id,
+                'job_title' => 'Faculty Liaison Coordinator',
+                'phone' => '+234 803 410 1016',
+                'office_location' => 'Senate Building - Room 216',
+                'bio' => 'Coordinates departmental timetables and faculty communications.',
+                'hired_at' => '2024-09-09',
+            ],
+        ];
+
+        foreach ($additionalEmployees as $empData) {
+            User::query()->firstOrCreate(
+                ['email' => $empData['email']],
+                array_merge($empData, [
+                    'password' => Hash::make('Password123!'),
+                    'is_active' => true,
+                    'approval_status' => 'approved',
+                    'approved_by' => $admin->id,
+                    'approved_at' => now(),
+                    'email_verified_at' => now(),
+                ])
+            );
+        }
+
         // Link departments to their Department Head user accounts
         $itDept->update(['head_user_id' => $superAdmin->id, 'head_name' => $superAdmin->name]);
         $hrDept->update(['head_user_id' => $hrHead->id, 'head_name' => $hrHead->name]);
         $opsDept->update(['head_user_id' => $opsHead->id, 'head_name' => $opsHead->name]);
+        $finDept->update(['head_user_id' => $finHead->id, 'head_name' => $finHead->name]);
+        $acadDept->update(['head_user_id' => $acadHead->id, 'head_name' => $acadHead->name]);
 
         if (Announcement::query()->count() === 0) {
             Announcement::query()->create([
