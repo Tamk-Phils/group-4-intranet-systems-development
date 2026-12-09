@@ -35,6 +35,8 @@
                 ->take(2)
                 ->map(fn (string $part): string => strtoupper(mb_substr($part, 0, 1)))
                 ->implode('');
+            $unreadNotifications = $currentUser->unreadNotifications()->count();
+            $orgName = \App\Models\SystemSetting::getValue('organization_name', 'Foundation Polytechnic');
         @endphp
 
         <div class="tb-app-shell">
@@ -45,7 +47,7 @@
                     <span class="tb-seal" aria-hidden="true"><span>TB</span></span>
                     <span class="tb-brand-text">
                         <span class="tb-brand-title">TeamBoard</span>
-                        <span class="tb-brand-sub">Foundation Polytechnic</span>
+                        <span class="tb-brand-sub">{{ $orgName }}</span>
                     </span>
                 </a>
 
@@ -67,6 +69,19 @@
                         <span>Shared Documents</span>
                     </a>
 
+                    <a href="{{ route('requests.index') }}" class="tb-side-link {{ request()->routeIs('requests.*') ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                        <span>Staff Requests</span>
+                    </a>
+
+                    <a href="{{ route('notifications.index') }}" class="tb-side-link {{ request()->routeIs('notifications.*') ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 17H2a3 3 0 0 0 3-3V9a7 7 0 0 1 14 0v5a3 3 0 0 0 3 3zm-8.27 4a2 2 0 0 1-3.46 0"/></svg>
+                        <span style="flex:1;">Notifications</span>
+                        @if ($unreadNotifications > 0)
+                            <span class="tb-badge tb-badge-amber">{{ $unreadNotifications }}</span>
+                        @endif
+                    </a>
+
                     <div class="tb-nav-group-label" style="margin-top: 0.75rem;">Organization</div>
 
                     <a href="{{ route('employees.index') }}" class="tb-side-link {{ request()->routeIs('employees.*') ? 'active' : '' }}">
@@ -79,6 +94,11 @@
                         <span>Departments</span>
                     </a>
 
+                    <a href="{{ route('activity.index') }}" class="tb-side-link {{ request()->routeIs('activity.*') ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                        <span>{{ $currentUser->isAdmin() ? 'Audit Logs' : ($currentUser->isDepartmentHead() ? 'Dept Activity' : 'My Activity') }}</span>
+                    </a>
+
                     @if ($currentUser->isAdmin())
                         @php
                             $pendingApprovalCount = \App\Models\User::query()->pendingApproval()->count()
@@ -88,13 +108,15 @@
                         <div class="tb-nav-group-label" style="margin-top: 0.75rem;">Administration</div>
                         <a href="{{ route('admin.index') }}" class="tb-side-link {{ request()->routeIs('admin.*') ? 'active' : '' }}">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                            <span style="flex:1;">Admin Control Center</span>
+                            <span style="flex:1;">{{ $currentUser->isSuperAdmin() ? 'Super Admin Console' : 'Admin Control Center' }}</span>
                             <span id="sidebar-pending-badge" class="tb-badge tb-badge-amber" style="{{ $pendingApprovalCount > 0 ? '' : 'display:none;' }}">{{ $pendingApprovalCount }}</span>
                         </a>
-                        <a href="{{ route('employees.create') }}" class="tb-side-link {{ request()->routeIs('employees.create') ? 'active' : '' }}">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
-                            <span>Add Staff Member</span>
-                        </a>
+                        @can('create', \App\Models\User::class)
+                            <a href="{{ route('employees.create') }}" class="tb-side-link {{ request()->routeIs('employees.create') ? 'active' : '' }}">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                                <span>Add Staff Member</span>
+                            </a>
+                        @endcan
                     @endif
 
                     @if (Route::has('guide'))
@@ -108,10 +130,14 @@
 
                 <div class="tb-sidebar-footer">
                     <a href="{{ route('employees.show', $currentUser) }}" class="tb-side-user">
-                        <span class="tb-avatar" aria-hidden="true">{{ $initials ?: 'TB' }}</span>
+                        @if ($currentUser->avatar_path)
+                            <img src="{{ route('employees.avatar', $currentUser) }}" alt="{{ $currentUser->name }}" class="tb-avatar" style="object-fit:cover;">
+                        @else
+                            <span class="tb-avatar" aria-hidden="true">{{ $initials ?: 'TB' }}</span>
+                        @endif
                         <span class="tb-side-user-meta">
                             <span class="tb-side-user-name" style="display:block;">{{ $currentUser->name }}</span>
-                            <span class="tb-side-user-role">{{ ucfirst($currentUser->role) }} &middot; View Profile</span>
+                            <span class="tb-side-user-role">{{ $currentUser->roleLabel() }}</span>
                         </span>
                     </a>
 
@@ -139,16 +165,29 @@
                     </div>
 
                     <div class="tb-topbar-right">
+                        <a href="{{ route('notifications.index') }}" class="tb-btn tb-btn-secondary tb-btn-sm" aria-label="Notifications">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                            <span>{{ $unreadNotifications }}</span>
+                        </a>
+
                         @if ($currentUser->isAdmin())
                             <a href="{{ route('admin.index') }}" class="tb-btn tb-btn-navy tb-btn-sm">
-                                <span>Admin Panel</span>
+                                <span>{{ $currentUser->isSuperAdmin() ? 'Super Admin' : 'Admin Panel' }}</span>
                             </a>
                         @endif
-                        <a href="{{ route('announcements.create') }}" class="tb-btn tb-btn-primary tb-btn-sm">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                            <span>New Notice</span>
-                        </a>
-                        <span class="tb-badge tb-badge-teal">{{ ucfirst($currentUser->role) }}</span>
+
+                        @can('create', \App\Models\Announcement::class)
+                            <a href="{{ route('announcements.create') }}" class="tb-btn tb-btn-primary tb-btn-sm">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                <span>New Notice</span>
+                            </a>
+                        @else
+                            <a href="{{ route('requests.create') }}" class="tb-btn tb-btn-primary tb-btn-sm">
+                                <span>+ Submit Request</span>
+                            </a>
+                        @endcan
+
+                        <span class="tb-badge tb-badge-teal">{{ $currentUser->roleLabel() }}</span>
                     </div>
                 </header>
 
@@ -179,7 +218,7 @@
 
                 <footer class="tb-footer" role="contentinfo">
                     <div class="tb-footer-inner">
-                        <span>TeamBoard Internal Portal &middot; Foundation Polytechnic, Ikot Ekpene &middot; CENP6310</span>
+                        <span>TeamBoard Internal Portal &middot; {{ $orgName }} &middot; CENP6310</span>
                         <span>
                             DB: <strong>{{ strtoupper(config('database.default')) }}</strong>
                             @if (config('services.supabase.url'))
@@ -203,10 +242,10 @@
                     </a>
 
                     <h2 style="font-size:clamp(1.6rem, 2.5vw, 2.2rem); font-weight:800; margin:2.25rem 0 0.75rem; line-height:1.15;">
-                        One unified intranet for staff, notices &amp; policies.
+                        Role-governed intranet for staff, notices &amp; documents.
                     </h2>
                     <p style="margin:0; color:#cbd5e1; max-width:44ch; font-size:0.95rem;">
-                        Connect across departments, stay informed with verified internal announcements, and access department-scoped documents securely.
+                        Strict role-based access control, departmental communication channels, internal request workflows, and real-time administration.
                     </p>
 
                     <ul class="tb-auth-features">
@@ -214,19 +253,19 @@
                             <span class="tb-auth-feature-icon" aria-hidden="true">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
                             </span>
-                            <span><strong>Staff Directory</strong> — Search colleagues by role, office location, or department.</span>
+                            <span><strong>4-Tier RBAC Hierarchy</strong> — Super Admin, Admin, Department Head, and Employee scopes.</span>
                         </li>
                         <li>
                             <span class="tb-auth-feature-icon" aria-hidden="true">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg>
                             </span>
-                            <span><strong>Internal Notice Board</strong> — Pinned briefings, policy updates, and live acknowledgments.</span>
+                            <span><strong>Scoped Notices &amp; Documents</strong> — Organization-wide, departmental, and targeted sharing.</span>
                         </li>
                         <li>
                             <span class="tb-auth-feature-icon" aria-hidden="true">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                             </span>
-                            <span><strong>Role &amp; Department Security</strong> — Encrypted passwords, CSRF protection, and scoped document access.</span>
+                            <span><strong>Request &amp; Audit Workflows</strong> — End-to-end notifications, approvals, and activity logging.</span>
                         </li>
                     </ul>
                 </div>

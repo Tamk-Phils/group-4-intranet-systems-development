@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -65,10 +66,11 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        Log::channel('teamboard')->info('Employee signed in', [
-            'user_id' => $request->user()?->id,
-            'email' => $request->user()?->email,
-        ]);
+        $user = $request->user();
+        if ($user !== null) {
+            $user->forceFill(['last_login_at' => now()])->save();
+            ActivityLogger::record($user, 'auth.login', "{$user->name} signed in to TeamBoard.", $user);
+        }
 
         return redirect()->intended(route('dashboard'));
     }
@@ -78,13 +80,15 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        $userId = $request->user()?->id;
+        $user = $request->user();
+
+        if ($user !== null) {
+            ActivityLogger::record($user, 'auth.logout', "{$user->name} signed out of TeamBoard.", $user);
+        }
 
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-
-        Log::channel('teamboard')->info('Employee signed out', ['user_id' => $userId]);
 
         return redirect()->route('login')->with('status', 'You have been signed out safely.');
     }

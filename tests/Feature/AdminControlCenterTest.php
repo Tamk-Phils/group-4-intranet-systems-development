@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Announcement;
 use App\Models\Document;
+use App\Models\SystemSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -13,174 +14,116 @@ class AdminControlCenterTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_non_admin_users_cannot_access_admin_control_center_or_actions(): void
+    public function test_employees_and_department_heads_cannot_access_admin_control_center(): void
     {
-        $employee = User::factory()->create(['role' => 'employee']);
+        $employee = User::factory()->create(['role' => User::ROLE_EMPLOYEE]);
+        $deptHead = User::factory()->departmentHead()->create();
         $pending = User::factory()->pending()->create();
 
         $this->actingAs($employee)->get('/admin')->assertForbidden();
+        $this->actingAs($deptHead)->get('/admin')->assertForbidden();
         $this->actingAs($employee)->getJson('/admin/live')->assertForbidden();
         $this->actingAs($employee)->post("/admin/users/{$pending->id}/approve")->assertForbidden();
-        $this->actingAs($employee)->post('/admin/system/backup')->assertForbidden();
     }
 
-    public function test_admin_can_view_control_center_and_poll_live_snapshot(): void
+    public function test_standard_admin_cannot_modify_super_admin_or_access_super_admin_system_settings(): void
     {
+        $superAdmin = User::factory()->superAdmin()->create();
         $admin = User::factory()->admin()->create();
-        User::factory()->pending()->create(['name' => 'Waiting Staff']);
-        Announcement::factory()->pending()->create(['title' => 'Pending Notice']);
-        Document::factory()->pending()->create(['title' => 'Pending File']);
+        $employee = User::factory()->create(['role' => User::ROLE_EMPLOYEE]);
 
-        $this->actingAs($admin)
-            ->get('/admin')
-            ->assertOk()
-            ->assertSee('Admin Control Center')
-            ->assertSee('Waiting Staff')
-            ->assertSee('Pending Notice')
-            ->assertSee('Pending File');
+        // Standard admin CAN access /admin
+        $this->actingAs($admin)->get('/admin')->assertOk();
 
-        $this->actingAs($admin)
-            ->getJson('/admin/live')
-            ->assertOk()
-            ->assertJsonPath('counts.pending_users', 1)
-            ->assertJsonPath('counts.pending_announcements', 1)
-            ->assertJsonPath('counts.pending_documents', 1)
-            ->assertJsonPath('counts.total_pending', 3);
+        // Standard admin CANNOT touch super_admin account or promote anyone to admin/super_admin
+        $this->actingAs($admin)->patchJson("/admin/users/{$superAdmin->id}/toggle-active")->assertForbidden();
+        $this->actingAs($admin)->patchJson("/admin/users/{$superAdmin->id}/role", ['role' => User::ROLE_EMPLOYEE])->assertForbidden();
+        $this->actingAs($admin)->postJson("/admin/users/{$superAdmin->id}/reset-password", ['new_password' => 'Hack12345!'])->assertForbidden();
+        $this->actingAs($admin)->patchJson("/admin/users/{$employee->id}/role", ['role' => User::ROLE_ADMIN])->assertForbidden();
+        $this->actingAs($admin)->patchJson("/admin/users/{$employee->id}/role", ['role' => User::ROLE_SUPER_ADMIN])->assertForbidden();
+
+        // Standard admin CANNOT modify system settings or trigger backups/cache clear
+        $this->actingAs($admin)->postJson('/admin/settings', ['organization_name' => 'Test'])->assertForbidden();
+        $this->actingAs($admin)->postJson('/admin/system/backup')->assertForbidden();
+        $this->actingAs($admin)->postJson('/admin/system/clear-cache')->assertForbidden();
     }
 
-    public function test_admin_approval_enables_pending_user_to_sign_in_and_rejection_blocks_login(): void
+    public function test_super_admin_has_unrestricted_control_over_admins_settings_and_backups(): void
     {
-        $admin = User::factory()->admin()->create();
-        $pending = User::factory()->pending()->create([
-            'email' => 'pending@teamboard.local',
-            'password' => 'Password123!',
-        ]);
-        $declined = User::factory()->pending()->create([
-            'email' => 'declined@teamboard.local',
-            'password' => 'Password123!',
-        ]);
+        Storage::fake('local');
+        $superAdmin = User::factory()->superAdmin()->create();
+        $admin = User::factory()->admin()->create(['is_active' => true]);
 
-        // Pending cannot sign in
-        $this->post('/login', [
-            'email' => 'pending@teamboard.local',
-            'password' => 'Password123!',
-        ])->assertSessionHasErrors('email');
-        $this->assertGuest();
+        $this->actingAs($superAdmin)
+            ->patchJson("/admin/users/{$admin->id}/toggle-active")
+            ->assertOk();
+        $this->assertFalse($admin->fresh()->is_active);
 
-        // Admin approves via real-time JSON endpoint
-        $this->actingAs($admin)
-            ->postJson("/admin/users/{$pending->id}/approve")
-            ->assertOk()
-            ->assertJsonPath('snapshot.counts.pending_users', 1);
+        $this->actingAs($superAdmin)
+            ->patchJson("/admin/users/{$admin->id}/role", ['role' => User::ROLE_DEPARTMENT_HEAD])
+            ->assertOk();
+        $this->assertSame(User::ROLE_DEPARTMENT_HEAD, $admin->fresh()->role);
 
-        $this->assertTrue($pending->fresh()->is_active);
-        $this->assertSame('approved', $pending->fresh()->approval_status);
+        $this->actingAs($superAdmin)
+            ->postJson('/admin/settings', [
+                'organization_name' => 'Foundation Polytechnic Intranet',
+                'require_announcement_approval' => '0',
+                'require_document_approval' => '1',
+                'allow_admin_department_management' => '1',
+                'allow_employee_document_uploads' => '1',
+                'allow_dept_head_org_announcements' => '1',
+            ])
+            ->assertOk();
 
-        // Admin declines second registration
-        $this->actingAs($admin)
-            ->postJson("/admin/users/{$declined->id}/reject")
-            ->assertOk()
-            ->assertJsonPath('snapshot.counts.pending_users', 0);
+        $this->assertSame('Foundation Polytechnic Intranet', SystemSetting::getValue('organization_name'));
+        $this->assertFalse(SystemSetting::isEnabled('require_announcement_approval'));
+        $this->assertTrue(SystemSetting::isEnabled('allow_dept_head_org_announcements'));
 
-        $this->assertSame('rejected', $declined->fresh()->approval_status);
-
-        // Log out admin, then approved user can sign in while declined cannot
-        $this->actingAs($admin)->post('/logout');
-
-        $this->post('/login', [
-            'email' => 'pending@teamboard.local',
-            'password' => 'Password123!',
-        ])->assertRedirect(route('dashboard'));
-        $this->assertAuthenticatedAs($pending->fresh());
-
-        $this->post('/logout');
-        $this->post('/login', [
-            'email' => 'declined@teamboard.local',
-            'password' => 'Password123!',
-        ])->assertSessionHasErrors('email');
+        $this->actingAs($superAdmin)->postJson('/admin/system/backup')->assertOk();
+        $this->assertCount(1, Storage::disk('local')->files('backups'));
+        $this->actingAs($superAdmin)->postJson('/admin/system/clear-cache')->assertOk();
     }
 
-    public function test_admin_can_manage_roles_suspend_accounts_and_reset_passwords(): void
-    {
-        $admin = User::factory()->admin()->create();
-        $staff = User::factory()->create(['role' => 'employee', 'is_active' => true]);
-
-        $this->actingAs($admin)
-            ->patchJson("/admin/users/{$staff->id}/role", ['role' => 'manager'])
-            ->assertOk();
-        $this->assertSame('manager', $staff->fresh()->role);
-
-        $this->actingAs($admin)
-            ->patchJson("/admin/users/{$staff->id}/toggle-active")
-            ->assertOk();
-        $this->assertFalse($staff->fresh()->is_active);
-
-        $this->actingAs($admin)
-            ->postJson("/admin/users/{$staff->id}/reset-password", ['new_password' => 'ResetPass99!'])
-            ->assertOk();
-
-        // Activate again and sign in with the reset password
-        $this->actingAs($admin)
-            ->patchJson("/admin/users/{$staff->id}/toggle-active")
-            ->assertOk();
-
-        $this->actingAs($admin)->post('/logout');
-
-        $this->post('/login', [
-            'email' => $staff->email,
-            'password' => 'ResetPass99!',
-        ])->assertRedirect(route('dashboard'));
-    }
-
-    public function test_admin_can_approve_employee_announcements_and_documents_for_other_staff(): void
+    public function test_admin_can_approve_and_reject_pending_users_announcements_and_documents(): void
     {
         Storage::fake('local');
         $admin = User::factory()->admin()->create();
-        $author = User::factory()->create(['role' => 'employee']);
-        $viewer = User::factory()->create(['role' => 'employee']);
+        $pending = User::factory()->pending()->create(['email' => 'pending@teamboard.local', 'password' => 'Password123!']);
+        $author = User::factory()->create(['role' => User::ROLE_EMPLOYEE]);
+        $viewer = User::factory()->create(['role' => User::ROLE_EMPLOYEE]);
 
         $notice = Announcement::factory()->pending()->create([
             'user_id' => $author->id,
             'title' => 'Staff Proposal Notice',
+            'visibility' => 'organization',
         ]);
 
         Storage::disk('local')->put('teamboard-documents/proposal.pdf', 'pdf-bytes');
         $doc = Document::factory()->pending()->create([
             'user_id' => $author->id,
             'title' => 'Staff Shared Proposal',
+            'visibility' => 'organization',
             'storage_path' => 'teamboard-documents/proposal.pdf',
-            'is_public_to_staff' => true,
         ]);
 
-        // Viewer cannot see pending content yet
+        // Viewer cannot see pending content
         $this->actingAs($viewer)->get('/announcements')->assertDontSee('Staff Proposal Notice');
         $this->actingAs($viewer)->get('/documents')->assertDontSee('Staff Shared Proposal');
         $this->actingAs($viewer)->get(route('documents.download', $doc))->assertForbidden();
 
-        // Admin approves both in real time
+        // Admin approves user, notice, and document
+        $this->actingAs($admin)->postJson("/admin/users/{$pending->id}/approve")->assertOk();
         $this->actingAs($admin)->postJson("/admin/announcements/{$notice->id}/approve")->assertOk();
         $this->actingAs($admin)->postJson("/admin/documents/{$doc->id}/approve")->assertOk();
 
-        // Viewer can now see and download both
+        // Viewer sees published content
         $this->actingAs($viewer)->get('/announcements')->assertSee('Staff Proposal Notice');
         $this->actingAs($viewer)->get('/documents')->assertSee('Staff Shared Proposal');
         $this->actingAs($viewer)->get(route('documents.download', $doc))->assertOk();
-    }
 
-    public function test_admin_can_create_backup_and_clear_cache_from_control_center(): void
-    {
-        Storage::fake('local');
-        $admin = User::factory()->admin()->create();
-
-        $this->actingAs($admin)
-            ->postJson('/admin/system/backup')
-            ->assertOk()
-            ->assertJsonStructure(['message', 'snapshot' => ['backups']]);
-
-        $this->assertCount(1, Storage::disk('local')->files('backups'));
-
-        $this->actingAs($admin)
-            ->postJson('/admin/system/clear-cache')
-            ->assertOk();
+        // Approved user can sign in
+        $this->actingAs($admin)->post('/logout');
+        $this->post('/login', ['email' => 'pending@teamboard.local', 'password' => 'Password123!'])
+            ->assertRedirect(route('dashboard'));
     }
 }

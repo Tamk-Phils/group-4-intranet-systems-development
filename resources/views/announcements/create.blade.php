@@ -6,13 +6,13 @@
 <div class="tb-page-header">
     <div>
         <h1 class="tb-page-title">Post New Announcement</h1>
-        <p class="tb-page-subtitle">Publish a company-wide or department-specific briefing to the notice board.</p>
+        <p class="tb-page-subtitle">Select visibility scope, publication status, and optional attachment.</p>
     </div>
     <a href="{{ route('announcements.index') }}" class="tb-btn tb-btn-secondary">&larr; Back to Notice Board</a>
 </div>
 
-<div class="tb-card" style="max-width: 780px;">
-    <form method="POST" action="{{ route('announcements.store') }}" data-validate="true" novalidate>
+<div class="tb-card" style="max-width: 820px;">
+    <form method="POST" action="{{ route('announcements.store') }}" enctype="multipart/form-data" data-validate="true" novalidate>
         @csrf
 
         <div class="tb-form-group">
@@ -29,17 +29,50 @@
                     @endforeach
                 </select>
             </div>
+
             <div class="tb-form-group">
-                <label for="department_id" class="tb-label">Target Audience</label>
+                <label for="visibility" class="tb-label">Visibility Level</label>
+                <select id="visibility" name="visibility" class="tb-select" required>
+                    @if ($canPublishOrg)
+                        <option value="organization" @selected(old('visibility', 'organization') === 'organization')>Organization-Wide (All Authorized Staff)</option>
+                    @endif
+                    <option value="department" @selected(old('visibility', $canPublishOrg ? 'organization' : 'department') === 'department')>Department-Specific</option>
+                    <option value="private" @selected(old('visibility') === 'private')>Private / Targeted Users</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="tb-grid tb-grid-2">
+            <div class="tb-form-group">
+                <label for="department_id" class="tb-label">Target Department (if Department-Specific)</label>
                 <select id="department_id" name="department_id" class="tb-select">
-                    <option value="">All Employees (Company-Wide)</option>
+                    <option value="">-- Select Department --</option>
                     @foreach ($departments as $department)
-                        <option value="{{ $department->id }}" @selected(old('department_id') == $department->id)>
+                        <option value="{{ $department->id }}" @selected(old('department_id', auth()->user()->department_id) == $department->id)>
                             {{ $department->name }} ({{ $department->code }})
                         </option>
                     @endforeach
                 </select>
             </div>
+
+            <div class="tb-form-group">
+                <label for="status" class="tb-label">Publication Status</label>
+                <select id="status" name="status" class="tb-select">
+                    <option value="published" @selected(old('status', 'published') === 'published')>Submit / Publish</option>
+                    <option value="draft" @selected(old('status') === 'draft')>Save as Draft</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="tb-form-group">
+            <label for="recipient_ids" class="tb-label">Targeted Recipients (if Private / Targeted)</label>
+            <select id="recipient_ids" name="recipient_ids[]" class="tb-select" multiple size="4">
+                @foreach ($staffUsers as $staff)
+                    <option value="{{ $staff->id }}" @selected(in_array($staff->id, old('recipient_ids', [])))>
+                        {{ $staff->name }}
+                    </option>
+                @endforeach
+            </select>
         </div>
 
         <div class="tb-form-group">
@@ -53,17 +86,22 @@
                 <input id="expires_at" name="expires_at" type="datetime-local" value="{{ old('expires_at') }}" class="tb-input">
             </div>
 
-            @if (auth()->user()->isManagerOrAdmin())
-                <div class="tb-form-group" style="display:flex; align-items:center; padding-top:1.6rem;">
-                    <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.9rem;">
-                        <input type="checkbox" name="is_pinned" value="1" @checked(old('is_pinned'))>
-                        Pin announcement to top
-                    </label>
-                </div>
-            @endif
+            <div class="tb-form-group">
+                <label for="attachment" class="tb-label">Attachment (Optional, max 5 MB)</label>
+                <input id="attachment" name="attachment" type="file" class="tb-input">
+            </div>
         </div>
 
-        <button type="submit" class="tb-btn tb-btn-primary">Publish Announcement</button>
+        @if (auth()->user()->isAdmin())
+            <div class="tb-form-group">
+                <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.9rem;">
+                    <input type="checkbox" name="is_pinned" value="1" @checked(old('is_pinned'))>
+                    Pin announcement to top
+                </label>
+            </div>
+        @endif
+
+        <button type="submit" class="tb-btn tb-btn-primary">Save &amp; Publish Announcement</button>
     </form>
 </div>
 @endsection

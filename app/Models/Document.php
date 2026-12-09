@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 #[Fillable([
     'user_id',
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'title',
     'description',
     'category',
+    'visibility',
     'original_filename',
     'storage_path',
     'mime_type',
@@ -62,6 +64,14 @@ class Document extends Model
     }
 
     /**
+     * Get users explicitly granted access when visibility is `selected_users`.
+     */
+    public function allowedUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'document_permissions')->withPivot('can_download');
+    }
+
+    /**
      * Return a human-readable file size string.
      */
     public function formattedSize(): string
@@ -82,12 +92,11 @@ class Document extends Model
     /**
      * Scope documents to those the given user is permitted to view.
      *
-     * Rules:
-     * - Admins see all documents.
-     * - Uploaders always see their own documents.
-     * - Public-to-staff documents (`is_public_to_staff = true`) are visible to all staff (department_id is informational).
-     * - Restricted documents (`is_public_to_staff = false`) with a `department_id` are visible only to that department's staff.
-     * - Restricted documents with `department_id = null` are private to the uploader and admins.
+     * Visibility options:
+     * 1. organization: visible to all active staff once approved.
+     * 2. department: visible to members/head of `department_id` once approved.
+     * 3. selected_users: visible to users listed in `document_permissions` once approved.
+     * 4. admins_only: visible strictly to Super Admin, Admin, and uploader.
      *
      * @param  Builder<Document>  $query
      * @return Builder<Document>
@@ -98,21 +107,41 @@ class Document extends Model
             return $query;
         }
 
-        return $query->where(function (Builder $visibility) use ($user): void {
-            $visibility->where('user_id', $user->id)
-                ->orWhere(function (Builder $approved) use ($user): void {
-                    $approved->where('approval_status', 'approved')
-                        ->where(function (Builder $scope) use ($user): void {
-                            $scope->where('is_public_to_staff', true);
+        $managedDeptIds = $user->isDepartmentHead() ? $user->managedDepartmentIds() : [];
 
-                            if ($user->department_id !== null) {
-                                $scope->orWhere(function (Builder $deptOnly) use ($user): void {
-                                    $deptOnly->where('is_public_to_staff', false)
-                                        ->where('department_id', $user->department_id);
-                                });
-                            }
-                        });
+        return $query->where(function (Builder $visibility) use ($user, $managedDeptIds): void {
+            $visibility->where('user_id', $user->id);
+
+            // Department heads can review pending documents in their own department
+            if ($managedDeptIds !== []) {
+                $visibility->orWhere(function (Builder $deptMod) use ($managedDeptIds): void {
+                    $deptMod->whereIn('department_id', $managedDeptIds)
+                        ->where('visibility', 'department');
                 });
+            }
+
+            $visibility->orWhere(function (Builder $approved) use ($user, $managedDeptIds): void {
+                $approved->where('approval_status', 'approved')
+                    ->where(function (Builder $scope) use ($user, $managedDeptIds): void {
+                        $scope->where('visibility', 'organization');
+
+                        if ($user->department_id !== null || $managedDeptIds !== []) {
+                            $deptIds = array_values(array_unique(array_filter(array_merge(
+                                $managedDeptIds,
+                                $user->department_id !== null ? [$user->department_id] : []
+                            ))));
+                            $scope->orWhere(function (Builder $deptOnly) use ($deptIds): void {
+                                $deptOnly->where('visibility', 'department')
+                                    ->whereIn('department_id', $deptIds);
+                            });
+                        }
+
+                        $scope->orWhere(function (Builder $selected) use ($user): void {
+                            $selected->where('visibility', 'selected_users')
+                                ->whereHas('allowedUsers', fn (Builder $u) => $u->where('users.id', $user->id));
+                        });
+                    });
+            });
         });
     }
 
@@ -125,15 +154,21 @@ class Document extends Model
             return true;
         }
 
+        if ($user->isDepartmentHead() && $this->visibility === 'department' && $user->managesDepartment($this->department_id)) {
+            return true;
+        }
+
         if ($this->approval_status !== 'approved') {
             return false;
         }
 
-        if ($this->is_public_to_staff) {
-            return true;
-        }
-
-        return $this->department_id !== null && $this->department_id === $user->department_id;
+        return match ($this->visibility) {
+            'organization' => true,
+            'department' => $this->department_id !== null && ($user->department_id === $this->department_id || $user->managesDepartment($this->department_id)),
+            'selected_users' => $this->allowedUsers()->where('users.id', $user->id)->exists(),
+            'admins_only' => false,
+            default => false,
+        };
     }
 
     /**
@@ -141,14 +176,11 @@ class Document extends Model
      */
     public function accessLabel(): string
     {
-        if ($this->is_public_to_staff) {
-            return 'All Staff';
-        }
-
-        if ($this->department) {
-            return $this->department->code.' Only';
-        }
-
-        return 'Private (Owner & Admin)';
+        return match ($this->visibility) {
+            'department' => ($this->department?->code ?? 'Dept').' Only',
+            'selected_users' => 'Selected Users',
+            'admins_only' => 'Admins Only',
+            default => 'Organization-Wide',
+        };
     }
 }

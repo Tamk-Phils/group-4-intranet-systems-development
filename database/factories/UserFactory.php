@@ -26,20 +26,56 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
+            'employee_code' => 'EMP-'.strtoupper(fake()->unique()->bothify('###??')),
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
-            'role' => 'employee',
+            'role' => User::ROLE_EMPLOYEE,
             'department_id' => Department::factory(),
+            'manager_id' => null,
             'job_title' => fake()->jobTitle(),
             'phone' => fake()->phoneNumber(),
             'office_location' => 'Building '.fake()->randomElement(['A', 'B', 'C']).' - Floor '.fake()->numberBetween(1, 5),
             'bio' => fake()->sentence(12),
+            'hired_at' => fake()->dateTimeBetween('-4 years', '-1 month')->format('Y-m-d'),
             'is_active' => true,
             'approval_status' => 'approved',
             'remember_token' => Str::random(10),
         ];
+    }
+
+    /**
+     * Indicate that the user is a Super Administrator.
+     */
+    public function superAdmin(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'role' => User::ROLE_SUPER_ADMIN,
+            'job_title' => 'Super Administrator',
+        ]);
+    }
+
+    /**
+     * Indicate that the user is an Administrator.
+     */
+    public function admin(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'role' => User::ROLE_ADMIN,
+            'job_title' => 'Intranet Administrator',
+        ]);
+    }
+
+    /**
+     * Indicate that the user is a Department Head.
+     */
+    public function departmentHead(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'role' => User::ROLE_DEPARTMENT_HEAD,
+            'job_title' => 'Department Head',
+        ]);
     }
 
     /**
@@ -50,27 +86,6 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes): array => [
             'is_active' => false,
             'approval_status' => 'pending',
-        ]);
-    }
-
-    /**
-     * Indicate that the user is an administrator.
-     */
-    public function admin(): static
-    {
-        return $this->state(fn (array $attributes): array => [
-            'role' => 'admin',
-            'job_title' => 'Intranet Administrator',
-        ]);
-    }
-
-    /**
-     * Indicate that the user is a department manager.
-     */
-    public function manager(): static
-    {
-        return $this->state(fn (array $attributes): array => [
-            'role' => 'manager',
         ]);
     }
 

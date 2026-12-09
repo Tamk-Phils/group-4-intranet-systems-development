@@ -8,16 +8,16 @@
         <h1 class="tb-page-title">Employee Directory</h1>
         <p class="tb-page-subtitle">Search and filter staff members across institutional departments.</p>
     </div>
-    @if (auth()->user()->isAdmin())
+    @can('create', \App\Models\User::class)
         <a href="{{ route('employees.create') }}" class="tb-btn tb-btn-primary">+ Add Employee</a>
-    @endif
+    @endcan
 </div>
 
 <div class="tb-card" style="margin-bottom: 1.25rem;">
     <form method="GET" action="{{ route('employees.index') }}" style="display:flex; gap:0.85rem; flex-wrap:wrap; align-items:end;">
         <div style="flex: 2; min-width: 220px;">
-            <label for="q" class="tb-label">Search Name, Email, or Job Title</label>
-            <input id="q" name="q" type="search" value="{{ $search }}" class="tb-input" placeholder="e.g. Analyst or admin@teamboard.local">
+            <label for="q" class="tb-label">Search Name, Employee ID, Email, or Title</label>
+            <input id="q" name="q" type="search" value="{{ $search }}" class="tb-input" placeholder="e.g. EMP-0005 or Analyst">
         </div>
 
         <div style="flex: 1; min-width: 170px;">
@@ -32,12 +32,12 @@
             </select>
         </div>
 
-        <div style="flex: 1; min-width: 140px;">
+        <div style="flex: 1; min-width: 150px;">
             <label for="role" class="tb-label">Role</label>
             <select id="role" name="role" class="tb-select">
                 <option value="">All Roles</option>
-                @foreach (['admin', 'manager', 'employee'] as $roleOption)
-                    <option value="{{ $roleOption }}" @selected($selectedRole === $roleOption)>{{ ucfirst($roleOption) }}</option>
+                @foreach ([\App\Models\User::ROLE_SUPER_ADMIN, \App\Models\User::ROLE_ADMIN, \App\Models\User::ROLE_DEPARTMENT_HEAD, \App\Models\User::ROLE_EMPLOYEE] as $roleOption)
+                    <option value="{{ $roleOption }}" @selected($selectedRole === $roleOption)>{{ ucwords(str_replace('_', ' ', $roleOption)) }}</option>
                 @endforeach
             </select>
         </div>
@@ -73,12 +73,21 @@
                 <tr>
                     <td>
                         <div style="display:flex; align-items:center; gap:0.75rem;">
-                            <span class="tb-avatar" aria-hidden="true">{{ $empInitials ?: 'TB' }}</span>
+                            @if ($employee->avatar_path)
+                                <img src="{{ route('employees.avatar', $employee) }}" alt="{{ $employee->name }}" class="tb-avatar" style="object-fit:cover;">
+                            @else
+                                <span class="tb-avatar" aria-hidden="true">{{ $empInitials ?: 'TB' }}</span>
+                            @endif
                             <div>
                                 <a href="{{ route('employees.show', $employee) }}" style="font-weight:700; color:var(--tb-ink); text-decoration:none;">
                                     {{ $employee->name }}
                                 </a>
-                                <div class="tb-muted" style="font-size:0.8rem;">{{ $employee->email }}</div>
+                                <div class="tb-muted" style="font-size:0.78rem;">
+                                    @if ($employee->employee_code)
+                                        <code>{{ $employee->employee_code }}</code> &middot;
+                                    @endif
+                                    {{ $employee->email }}
+                                </div>
                             </div>
                         </div>
                     </td>
@@ -91,7 +100,9 @@
                         @endif
                     </td>
                     <td>
-                        <span class="tb-badge {{ $employee->role === 'admin' ? 'tb-badge-amber' : 'tb-badge-blue' }}">{{ ucfirst($employee->role) }}</span>
+                        <span class="tb-badge {{ $employee->isAdmin() ? 'tb-badge-amber' : ($employee->isDepartmentHead() ? 'tb-badge-indigo' : 'tb-badge-blue') }}">
+                            {{ $employee->roleLabel() }}
+                        </span>
                         <div style="font-size:0.86rem; margin-top:0.25rem;">{{ $employee->job_title ?? '—' }}</div>
                     </td>
                     <td>
@@ -108,9 +119,9 @@
                     <td>
                         <div style="display:flex; gap:0.4rem;">
                             <a href="{{ route('employees.show', $employee) }}" class="tb-btn tb-btn-secondary tb-btn-sm">View</a>
-                            @if (auth()->user()->isAdmin() || auth()->id() === $employee->id)
+                            @can('update', $employee)
                                 <a href="{{ route('employees.edit', $employee) }}" class="tb-btn tb-btn-secondary tb-btn-sm">Edit</a>
-                            @endif
+                            @endcan
                         </div>
                     </td>
                 </tr>

@@ -23,6 +23,8 @@ class AnnouncementFactory extends Factory
             'department_id' => null,
             'title' => fake()->sentence(6),
             'category' => fake()->randomElement(['general', 'urgent', 'policy', 'event', 'it']),
+            'visibility' => 'organization',
+            'status' => 'published',
             'body' => fake()->paragraphs(2, true),
             'is_pinned' => false,
             'approval_status' => 'approved',
@@ -38,6 +40,7 @@ class AnnouncementFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'approval_status' => 'pending',
+            'status' => 'pending',
         ]);
     }
 

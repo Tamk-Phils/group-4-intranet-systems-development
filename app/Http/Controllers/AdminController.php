@@ -2,17 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Announcement;
 use App\Models\Department;
 use App\Models\Document;
+use App\Models\StaffRequest;
+use App\Models\SystemSetting;
 use App\Models\User;
+use App\Notifications\TeamBoardNotification;
+use App\Services\ActivityLogger;
 use App\Services\SupabaseService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -21,11 +25,12 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class AdminController extends Controller
 {
     /**
-     * Display the full Admin Control Center.
+     * Display the Admin / Super Admin Control Center.
      */
-    public function index(SupabaseService $supabase): View
+    public function index(Request $request, SupabaseService $supabase): View
     {
-        $snapshot = $this->buildLiveSnapshot();
+        $actor = $request->user();
+        $snapshot = $this->buildLiveSnapshot($actor);
 
         $users = User::query()
             ->with('department:id,name,code')
@@ -34,7 +39,9 @@ class AdminController extends Controller
             ->orderBy('name')
             ->get();
 
-        $departments = Department::query()->withCount('employees')->orderBy('name')->get();
+        $departments = Department::query()->with('headUser:id,name')->withCount('employees')->orderBy('name')->get();
+
+        $settings = SystemSetting::query()->orderBy('key')->get();
 
         $supabaseStatus = app()->environment('testing')
             ? ['configured' => $supabase->isConfigured(), 'reachable' => false, 'status_code' => null, 'message' => 'Test environment']
@@ -44,17 +51,18 @@ class AdminController extends Controller
             'snapshot' => $snapshot,
             'users' => $users,
             'departments' => $departments,
+            'settings' => $settings,
             'supabaseMeta' => $supabase->metadata(),
             'supabaseStatus' => $supabaseStatus,
         ]);
     }
 
     /**
-     * Return live real-time admin metrics, approval queues, backups, and audit logs.
+     * Return live real-time admin metrics, approval queues, backups, and activity logs.
      */
-    public function live(): JsonResponse
+    public function live(Request $request): JsonResponse
     {
-        return response()->json($this->buildLiveSnapshot());
+        return response()->json($this->buildLiveSnapshot($request->user()));
     }
 
     /**
@@ -62,18 +70,17 @@ class AdminController extends Controller
      */
     public function approveUser(Request $request, User $user): JsonResponse|RedirectResponse
     {
+        $this->authorize('manageStatus', $user);
+
+        $actor = $request->user();
         $user->update([
             'is_active' => true,
             'approval_status' => 'approved',
-            'approved_by' => $request->user()->id,
+            'approved_by' => $actor->id,
             'approved_at' => now(),
         ]);
 
-        Log::channel('teamboard')->info('Admin approved staff account', [
-            'admin_id' => $request->user()->id,
-            'approved_user_id' => $user->id,
-            'email' => $user->email,
-        ]);
+        ActivityLogger::record($actor, 'user.approved', "Approved staff account {$user->name} ({$user->email}).", $user, $user->department_id);
 
         return $this->respond($request, "Approved {$user->name} ({$user->email}).");
     }
@@ -83,47 +90,61 @@ class AdminController extends Controller
      */
     public function rejectUser(Request $request, User $user): JsonResponse|RedirectResponse
     {
-        if ($user->id === $request->user()->id) {
-            return $this->respondError($request, 'You cannot reject your own administrator account.', 422);
-        }
+        $this->authorize('manageStatus', $user);
 
+        $actor = $request->user();
         $user->update([
             'is_active' => false,
             'approval_status' => 'rejected',
-            'approved_by' => $request->user()->id,
+            'approved_by' => $actor->id,
             'approved_at' => now(),
         ]);
 
-        Log::channel('teamboard')->warning('Admin rejected staff account', [
-            'admin_id' => $request->user()->id,
-            'rejected_user_id' => $user->id,
-        ]);
+        ActivityLogger::record($actor, 'user.rejected', "Declined registration for {$user->name}.", $user, $user->department_id);
 
         return $this->respond($request, "Declined {$user->name}'s registration.");
     }
 
     /**
-     * Update a user's intranet role in real time.
+     * Update a user's intranet role (enforced via UserPolicy).
      */
     public function updateUserRole(Request $request, User $user): JsonResponse|RedirectResponse
     {
         $validated = $request->validate([
-            'role' => ['required', Rule::in(['admin', 'manager', 'employee'])],
+            'role' => ['required', Rule::in([
+                User::ROLE_SUPER_ADMIN,
+                User::ROLE_ADMIN,
+                User::ROLE_DEPARTMENT_HEAD,
+                User::ROLE_EMPLOYEE,
+            ])],
         ]);
 
-        if ($user->id === $request->user()->id && $validated['role'] !== 'admin') {
-            return $this->respondError($request, 'You cannot demote your own active administrator account.', 422);
+        $actor = $request->user();
+        if (! $actor->can('assignRole', [$user, $validated['role']])) {
+            return $this->respondError($request, 'You do not have permission to assign this role.', 403);
         }
 
+        $oldRole = $user->role;
         $user->update(['role' => $validated['role']]);
 
-        Log::channel('teamboard')->info('Admin changed user role', [
-            'admin_id' => $request->user()->id,
-            'target_user_id' => $user->id,
-            'new_role' => $validated['role'],
-        ]);
+        ActivityLogger::record(
+            $actor,
+            'user.role_changed',
+            "Changed {$user->name}'s role from {$oldRole} to {$validated['role']}.",
+            $user,
+            $user->department_id,
+            ['old_role' => $oldRole, 'new_role' => $validated['role']]
+        );
 
-        return $this->respond($request, "Updated {$user->name}'s role to ".ucfirst($validated['role']).'.');
+        $user->notify(new TeamBoardNotification(
+            title: 'Account Role Updated',
+            message: "Your intranet role was updated to {$user->roleLabel()} by {$actor->name}.",
+            category: 'info',
+            url: route('dashboard'),
+            actorName: $actor->name,
+        ));
+
+        return $this->respond($request, "Updated {$user->name}'s role to {$user->roleLabel()}.");
     }
 
     /**
@@ -131,45 +152,43 @@ class AdminController extends Controller
      */
     public function toggleUserActive(Request $request, User $user): JsonResponse|RedirectResponse
     {
-        if ($user->id === $request->user()->id) {
-            return $this->respondError($request, 'You cannot suspend your own active administrator account.', 422);
-        }
+        $this->authorize('manageStatus', $user);
 
+        $actor = $request->user();
         $nextActive = ! $user->is_active;
 
         $user->update([
             'is_active' => $nextActive,
             'approval_status' => $nextActive ? 'approved' : $user->approval_status,
-            'approved_by' => $nextActive ? $request->user()->id : $user->approved_by,
+            'approved_by' => $nextActive ? $actor->id : $user->approved_by,
             'approved_at' => $nextActive ? now() : $user->approved_at,
         ]);
 
-        Log::channel('teamboard')->info('Admin toggled user active status', [
-            'admin_id' => $request->user()->id,
-            'target_user_id' => $user->id,
-            'is_active' => $nextActive,
-        ]);
+        ActivityLogger::record(
+            $actor,
+            $nextActive ? 'user.activated' : 'user.suspended',
+            ($nextActive ? 'Activated' : 'Suspended')." account for {$user->name}.",
+            $user,
+            $user->department_id
+        );
 
         return $this->respond($request, $nextActive ? "Activated {$user->name}." : "Suspended {$user->name}.");
     }
 
     /**
-     * Reset a staff member's password as administrator.
+     * Reset a staff member's password (respects Super Admin protection).
      */
     public function resetUserPassword(Request $request, User $user): JsonResponse|RedirectResponse
     {
+        $this->authorize('manageStatus', $user);
+
         $validated = $request->validate([
             'new_password' => ['required', 'string', 'min:8'],
         ]);
 
-        $user->update([
-            'password' => Hash::make($validated['new_password']),
-        ]);
+        $user->update(['password' => Hash::make($validated['new_password'])]);
 
-        Log::channel('teamboard')->info('Admin reset staff password', [
-            'admin_id' => $request->user()->id,
-            'target_user_id' => $user->id,
-        ]);
+        ActivityLogger::record($request->user(), 'user.password_reset', "Reset password for {$user->name}.", $user, $user->department_id);
 
         return $this->respond($request, "Password reset for {$user->name}.");
     }
@@ -179,36 +198,54 @@ class AdminController extends Controller
      */
     public function approveAnnouncement(Request $request, Announcement $announcement): JsonResponse|RedirectResponse
     {
+        $this->authorize('approve', $announcement);
+
+        $actor = $request->user();
         $announcement->update([
             'approval_status' => 'approved',
-            'approved_by' => $request->user()->id,
+            'status' => 'published',
+            'approved_by' => $actor->id,
             'approved_at' => now(),
             'published_at' => $announcement->published_at ?? now(),
         ]);
 
-        Log::channel('teamboard')->info('Admin approved announcement', [
-            'admin_id' => $request->user()->id,
-            'announcement_id' => $announcement->id,
-        ]);
+        ActivityLogger::record($actor, 'announcement.approved', "Approved and published announcement \"{$announcement->title}\".", $announcement, $announcement->department_id);
+
+        $announcement->author?->notify(new TeamBoardNotification(
+            title: 'Announcement Approved',
+            message: "Your announcement \"{$announcement->title}\" is now published.",
+            category: 'success',
+            url: route('announcements.show', $announcement),
+            actorName: $actor->name,
+        ));
 
         return $this->respond($request, "Announcement \"{$announcement->title}\" approved and published.");
     }
 
     /**
-     * Reject a pending announcement.
+     * Reject/decline a pending announcement.
      */
     public function rejectAnnouncement(Request $request, Announcement $announcement): JsonResponse|RedirectResponse
     {
+        $this->authorize('approve', $announcement);
+
+        $actor = $request->user();
         $announcement->update([
             'approval_status' => 'rejected',
-            'approved_by' => $request->user()->id,
+            'status' => 'archived',
+            'approved_by' => $actor->id,
             'approved_at' => now(),
         ]);
 
-        Log::channel('teamboard')->warning('Admin rejected announcement', [
-            'admin_id' => $request->user()->id,
-            'announcement_id' => $announcement->id,
-        ]);
+        ActivityLogger::record($actor, 'announcement.rejected', "Declined announcement \"{$announcement->title}\".", $announcement, $announcement->department_id);
+
+        $announcement->author?->notify(new TeamBoardNotification(
+            title: 'Announcement Declined',
+            message: "Your announcement \"{$announcement->title}\" was declined by {$actor->name}.",
+            category: 'warning',
+            url: route('announcements.show', $announcement),
+            actorName: $actor->name,
+        ));
 
         return $this->respond($request, "Announcement \"{$announcement->title}\" declined.");
     }
@@ -218,16 +255,24 @@ class AdminController extends Controller
      */
     public function approveDocument(Request $request, Document $document): JsonResponse|RedirectResponse
     {
+        $this->authorize('approve', $document);
+
+        $actor = $request->user();
         $document->update([
             'approval_status' => 'approved',
-            'approved_by' => $request->user()->id,
+            'approved_by' => $actor->id,
             'approved_at' => now(),
         ]);
 
-        Log::channel('teamboard')->info('Admin approved document', [
-            'admin_id' => $request->user()->id,
-            'document_id' => $document->id,
-        ]);
+        ActivityLogger::record($actor, 'document.approved', "Approved document \"{$document->title}\" for sharing.", $document, $document->department_id);
+
+        $document->uploader?->notify(new TeamBoardNotification(
+            title: 'Document Approved',
+            message: "Your document \"{$document->title}\" has been approved and shared.",
+            category: 'success',
+            url: route('documents.index'),
+            actorName: $actor->name,
+        ));
 
         return $this->respond($request, "Document \"{$document->title}\" approved for sharing.");
     }
@@ -237,35 +282,77 @@ class AdminController extends Controller
      */
     public function rejectDocument(Request $request, Document $document): JsonResponse|RedirectResponse
     {
+        $this->authorize('approve', $document);
+
+        $actor = $request->user();
         $document->update([
             'approval_status' => 'rejected',
-            'approved_by' => $request->user()->id,
+            'approved_by' => $actor->id,
             'approved_at' => now(),
         ]);
 
-        Log::channel('teamboard')->warning('Admin rejected document', [
-            'admin_id' => $request->user()->id,
-            'document_id' => $document->id,
-        ]);
+        ActivityLogger::record($actor, 'document.rejected', "Declined document \"{$document->title}\".", $document, $document->department_id);
 
         return $this->respond($request, "Document \"{$document->title}\" declined.");
     }
 
     /**
-     * Trigger an immediate database backup from the Admin Control Center.
+     * Update Super Administrator system settings (Super Admin only).
+     */
+    public function updateSettings(Request $request): JsonResponse|RedirectResponse
+    {
+        $this->authorize('manage-system-settings');
+
+        $validated = $request->validate([
+            'organization_name' => ['required', 'string', 'max:160'],
+            'require_announcement_approval' => ['nullable', 'boolean'],
+            'require_document_approval' => ['nullable', 'boolean'],
+            'allow_admin_department_management' => ['nullable', 'boolean'],
+            'allow_employee_document_uploads' => ['nullable', 'boolean'],
+            'allow_dept_head_org_announcements' => ['nullable', 'boolean'],
+        ]);
+
+        SystemSetting::setValue('organization_name', $validated['organization_name']);
+
+        foreach ([
+            'require_announcement_approval',
+            'require_document_approval',
+            'allow_admin_department_management',
+            'allow_employee_document_uploads',
+            'allow_dept_head_org_announcements',
+        ] as $toggleKey) {
+            SystemSetting::setValue($toggleKey, $request->boolean($toggleKey) ? '1' : '0');
+        }
+
+        ActivityLogger::record(
+            $request->user(),
+            'system.settings_updated',
+            'Updated system configuration and approval workflow policies.'
+        );
+
+        return $this->respond($request, 'System settings updated.');
+    }
+
+    /**
+     * Trigger an immediate database backup (Super Admin only).
      */
     public function runBackup(Request $request): JsonResponse|RedirectResponse
     {
+        $this->authorize('manage-system-settings');
+
         Artisan::call('teamboard:backup', ['--format' => 'json']);
+        ActivityLogger::record($request->user(), 'system.backup', 'Triggered manual database backup.');
 
         return $this->respond($request, 'Database backup created successfully.');
     }
 
     /**
-     * Download a previously generated database backup file.
+     * Download a previously generated database backup file (Super Admin only).
      */
     public function downloadBackup(string $filename): BinaryFileResponse
     {
+        $this->authorize('manage-system-settings');
+
         $safeName = basename($filename);
         $fullPath = storage_path('app/private/backups/'.$safeName);
 
@@ -277,16 +364,16 @@ class AdminController extends Controller
     }
 
     /**
-     * Clear application and compiled view caches.
+     * Clear application and compiled view caches (Super Admin only).
      */
     public function clearCache(Request $request): JsonResponse|RedirectResponse
     {
+        $this->authorize('manage-system-settings');
+
         Artisan::call('cache:clear');
         Artisan::call('view:clear');
 
-        Log::channel('teamboard')->info('Admin cleared application caches', [
-            'admin_id' => $request->user()->id,
-        ]);
+        ActivityLogger::record($request->user(), 'system.cache_cleared', 'Cleared application and compiled view caches.');
 
         return $this->respond($request, 'Application and view caches cleared.');
     }
@@ -296,7 +383,7 @@ class AdminController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function buildLiveSnapshot(): array
+    private function buildLiveSnapshot(User $actor): array
     {
         $pendingUsers = User::query()
             ->with('department:id,name,code')
@@ -322,7 +409,7 @@ class AdminController extends Controller
                 'title' => $a->title,
                 'category' => ucfirst($a->category),
                 'author' => $a->author?->name ?? 'Staff',
-                'department' => $a->department?->code ?? 'All Staff',
+                'department' => $a->department?->code ?? 'Org-Wide',
                 'created_at' => $a->created_at?->diffForHumans(),
                 'show_url' => route('announcements.show', $a),
             ])->all();
@@ -346,6 +433,22 @@ class AdminController extends Controller
         $pendingUsersCount = count($pendingUsers);
         $pendingAnnouncementsCount = count($pendingAnnouncements);
         $pendingDocumentsCount = count($pendingDocuments);
+        $pendingRequestsCount = StaffRequest::query()->whereIn('status', ['pending', 'forwarded'])->count();
+
+        $recentDbLogs = ActivityLog::query()
+            ->visibleTo($actor)
+            ->with('actor:id,name,role')
+            ->latest('created_at')
+            ->take(15)
+            ->get()
+            ->map(fn (ActivityLog $log): string => sprintf(
+                '[%s] %s (%s): %s',
+                $log->created_at?->format('Y-m-d H:i:s') ?? '-',
+                $log->actor?->name ?? 'System',
+                $log->action,
+                $log->description
+            ))
+            ->all();
 
         return [
             'timestamp' => now()->format('H:i:s'),
@@ -353,6 +456,7 @@ class AdminController extends Controller
                 'pending_users' => $pendingUsersCount,
                 'pending_announcements' => $pendingAnnouncementsCount,
                 'pending_documents' => $pendingDocumentsCount,
+                'pending_requests' => $pendingRequestsCount,
                 'total_pending' => $pendingUsersCount + $pendingAnnouncementsCount + $pendingDocumentsCount,
                 'active_users' => User::query()->active()->count(),
                 'total_users' => User::query()->count(),
@@ -364,31 +468,9 @@ class AdminController extends Controller
             'pending_users' => $pendingUsers,
             'pending_announcements' => $pendingAnnouncements,
             'pending_documents' => $pendingDocuments,
-            'audit_logs' => $this->readRecentAuditLogs(),
-            'backups' => $this->listBackupFiles(),
+            'audit_logs' => $recentDbLogs,
+            'backups' => $actor->isSuperAdmin() ? $this->listBackupFiles() : [],
         ];
-    }
-
-    /**
-     * Read the latest audit log lines from the teamboard channel.
-     *
-     * @return list<string>
-     */
-    private function readRecentAuditLogs(): array
-    {
-        $files = glob(storage_path('logs/teamboard-audit*.log')) ?: [];
-        rsort($files);
-
-        if ($files === []) {
-            return [];
-        }
-
-        $lines = @file($files[0], FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        if (! is_array($lines)) {
-            return [];
-        }
-
-        return array_values(array_reverse(array_slice($lines, -15)));
     }
 
     /**
@@ -423,7 +505,7 @@ class AdminController extends Controller
         if ($request->wantsJson()) {
             return response()->json([
                 'message' => $message,
-                'snapshot' => $this->buildLiveSnapshot(),
+                'snapshot' => $this->buildLiveSnapshot($request->user()),
             ]);
         }
 

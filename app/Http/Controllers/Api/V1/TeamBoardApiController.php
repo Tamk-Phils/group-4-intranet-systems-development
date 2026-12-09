@@ -31,11 +31,12 @@ class TeamBoardApiController extends Controller
     }
 
     /**
-     * Return active announcements for enterprise portals or mobile/PWA clients.
+     * Return published announcements visible to the authenticated user.
      */
-    public function announcements(): AnonymousResourceCollection
+    public function announcements(Request $request): AnonymousResourceCollection
     {
         $announcements = Announcement::query()
+            ->visibleTo($request->user())
             ->with(['author:id,name', 'department:id,name,code'])
             ->approved()
             ->active()
@@ -53,6 +54,7 @@ class TeamBoardApiController extends Controller
         $documents = Document::query()
             ->visibleTo($request->user())
             ->with(['uploader:id,name', 'department:id,name,code'])
+            ->where('approval_status', 'approved')
             ->latest()
             ->paginate(20);
 

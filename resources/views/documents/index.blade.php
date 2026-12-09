@@ -6,7 +6,7 @@
 <div class="tb-page-header">
     <div>
         <h1 class="tb-page-title">Shared Documents</h1>
-        <p class="tb-page-subtitle">Upload, preview, and share policies, handbooks, templates, and department reports.</p>
+        <p class="tb-page-subtitle">Role- and department-scoped policies, handbooks, templates, and official reports.</p>
     </div>
 </div>
 
@@ -50,7 +50,7 @@
                 <thead>
                     <tr>
                         <th>Document</th>
-                        <th>Department &amp; Access</th>
+                        <th>Department &amp; Visibility</th>
                         <th>Size</th>
                         <th>Downloads</th>
                         <th>Actions</th>
@@ -88,35 +88,41 @@
                                         <span class="tb-badge tb-badge-indigo">{{ $document->department->code }}</span>
                                     @endif
 
-                                    @if ($document->is_public_to_staff)
-                                        <span class="tb-badge tb-badge-teal">All Staff</span>
-                                    @elseif ($document->department)
-                                        <span class="tb-badge tb-badge-amber">{{ $document->department->code }} Only</span>
-                                    @else
-                                        <span class="tb-badge tb-badge-red">Private (Owner/Admin)</span>
-                                    @endif
+                                    @php
+                                        $visClass = match ($document->visibility) {
+                                            'admins_only' => 'tb-badge-red',
+                                            'selected_users' => 'tb-badge-indigo',
+                                            'department' => 'tb-badge-amber',
+                                            default => 'tb-badge-teal',
+                                        };
+                                    @endphp
+                                    <span class="tb-badge {{ $visClass }}">{{ $document->accessLabel() }}</span>
                                 </div>
                             </td>
                             <td>{{ $document->formattedSize() }}</td>
                             <td><span class="tb-badge">{{ $document->download_count }}</span></td>
                             <td>
                                 <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
-                                    @if (auth()->user()->isAdmin() && $document->approval_status !== 'approved')
-                                        <form method="POST" action="{{ route('admin.documents.approve', $document) }}">
-                                            @csrf
-                                            <button type="submit" class="tb-btn tb-btn-primary tb-btn-sm">Approve</button>
-                                        </form>
-                                    @endif
+                                    @can('approve', $document)
+                                        @if ($document->approval_status !== 'approved')
+                                            <form method="POST" action="{{ route('admin.documents.approve', $document) }}">
+                                                @csrf
+                                                <button type="submit" class="tb-btn tb-btn-primary tb-btn-sm">Approve</button>
+                                            </form>
+                                        @endif
+                                    @endcan
                                     <a href="{{ route('documents.preview', $document) }}" target="_blank" rel="noopener" class="tb-btn tb-btn-secondary tb-btn-sm">Preview</a>
                                     <a href="{{ route('documents.download', $document) }}" class="tb-btn tb-btn-primary tb-btn-sm">Download</a>
-                                    @if (auth()->user()->isAdmin() || auth()->id() === $document->user_id)
+                                    @can('update', $document)
                                         <a href="{{ route('documents.edit', $document) }}" class="tb-btn tb-btn-secondary tb-btn-sm">Edit</a>
+                                    @endcan
+                                    @can('delete', $document)
                                         <form method="POST" action="{{ route('documents.destroy', $document) }}" onsubmit="return confirm('Delete this document?');">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="tb-btn tb-btn-danger tb-btn-sm">Delete</button>
                                         </form>
-                                    @endif
+                                    @endcan
                                 </div>
                             </td>
                         </tr>
@@ -134,66 +140,80 @@
         @endif
     </div>
 
-    <div id="upload-document" class="tb-card">
-        <h2 style="margin-top:0; font-size:1.15rem; margin-bottom:0.25rem;">Upload Shared Document</h2>
-        <p class="tb-muted" style="margin-top:0; margin-bottom:1.1rem; font-size:0.84rem;">
-            Allowed: PDF, Office docs, TXT, CSV, PNG, JPG (max 10 MB).
-        </p>
+    @if ($canUpload)
+        <div id="upload-document" class="tb-card">
+            <h2 style="margin-top:0; font-size:1.15rem; margin-bottom:0.25rem;">Upload Shared Document</h2>
+            <p class="tb-muted" style="margin-top:0; margin-bottom:1.1rem; font-size:0.84rem;">
+                Allowed: PDF, Office docs, TXT, CSV, PNG, JPG (max 10 MB).
+            </p>
 
-        <form method="POST" action="{{ route('documents.store') }}" enctype="multipart/form-data" data-validate="true" novalidate>
-            @csrf
+            <form method="POST" action="{{ route('documents.store') }}" enctype="multipart/form-data" data-validate="true" novalidate>
+                @csrf
 
-            <div class="tb-form-group">
-                <label for="doc-title" class="tb-label">Document Title</label>
-                <input id="doc-title" name="title" type="text" value="{{ old('title') }}" class="tb-input" required data-minlength="2">
-            </div>
-
-            <div class="tb-grid tb-grid-2" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:0.8rem;">
                 <div class="tb-form-group">
-                    <label for="doc-category" class="tb-label">Category</label>
-                    <select id="doc-category" name="category" class="tb-select" required>
-                        @foreach (['policy', 'handbook', 'template', 'report', 'other'] as $cat)
-                            <option value="{{ $cat }}" @selected(old('category', 'policy') === $cat)>{{ ucfirst($cat) }}</option>
+                    <label for="doc-title" class="tb-label">Document Title</label>
+                    <input id="doc-title" name="title" type="text" value="{{ old('title') }}" class="tb-input" required data-minlength="2">
+                </div>
+
+                <div class="tb-grid tb-grid-2" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:0.8rem;">
+                    <div class="tb-form-group">
+                        <label for="doc-category" class="tb-label">Category</label>
+                        <select id="doc-category" name="category" class="tb-select" required>
+                            @foreach (['policy', 'handbook', 'template', 'report', 'other'] as $cat)
+                                <option value="{{ $cat }}" @selected(old('category', 'policy') === $cat)>{{ ucfirst($cat) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="tb-form-group">
+                        <label for="doc-department" class="tb-label">Department</label>
+                        <select id="doc-department" name="department_id" class="tb-select">
+                            <option value="">General / All</option>
+                            @foreach ($departments as $department)
+                                <option value="{{ $department->id }}" @selected(old('department_id', auth()->user()->department_id) == $department->id)>
+                                    {{ $department->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+
+                <div class="tb-form-group">
+                    <label for="doc-visibility" class="tb-label">Visibility Level</label>
+                    <select id="doc-visibility" name="visibility" class="tb-select" required>
+                        <option value="organization" @selected(old('visibility', 'organization') === 'organization')>Organization-Wide (All Authorized Staff)</option>
+                        <option value="department" @selected(old('visibility') === 'department')>Department-Only</option>
+                        <option value="selected_users" @selected(old('visibility') === 'selected_users')>Selected Users Only</option>
+                        @if (auth()->user()->isAdmin())
+                            <option value="admins_only" @selected(old('visibility') === 'admins_only')>Administrators Only</option>
+                        @endif
+                    </select>
+                </div>
+
+                <div class="tb-form-group">
+                    <label for="doc-allowed-users" class="tb-label">Selected Users (if Selected Users Only)</label>
+                    <select id="doc-allowed-users" name="allowed_user_ids[]" class="tb-select" multiple size="3">
+                        @foreach ($staffUsers as $staff)
+                            <option value="{{ $staff->id }}" @selected(in_array($staff->id, old('allowed_user_ids', [])))>{{ $staff->name }}</option>
                         @endforeach
                     </select>
                 </div>
+
                 <div class="tb-form-group">
-                    <label for="doc-department" class="tb-label">Department</label>
-                    <select id="doc-department" name="department_id" class="tb-select">
-                        <option value="">General / All</option>
-                        @foreach ($departments as $department)
-                            <option value="{{ $department->id }}" @selected(old('department_id') == $department->id)>
-                                {{ $department->name }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <label for="doc-description" class="tb-label">Description (Optional)</label>
+                    <textarea id="doc-description" name="description" rows="2" class="tb-textarea">{{ old('description') }}</textarea>
                 </div>
-            </div>
 
-            <div class="tb-form-group">
-                <label for="doc-access-scope" class="tb-label">Who Can View &amp; Download</label>
-                <select id="doc-access-scope" name="access_scope" class="tb-select" required>
-                    <option value="all_staff" @selected(old('access_scope', 'all_staff') === 'all_staff')>All Staff (Public within Intranet)</option>
-                    <option value="department_only" @selected(old('access_scope') === 'department_only')>Department Only (Restricted to selected department)</option>
-                    <option value="private" @selected(old('access_scope') === 'private')>Private (Uploader &amp; Admins only)</option>
-                </select>
-            </div>
-
-            <div class="tb-form-group">
-                <label for="doc-description" class="tb-label">Description (Optional)</label>
-                <textarea id="doc-description" name="description" rows="2" class="tb-textarea">{{ old('description') }}</textarea>
-            </div>
-
-            <div class="tb-form-group">
-                <label for="doc-file" class="tb-label">Select File</label>
-                <div class="tb-file-drop">
-                    <input id="doc-file" name="file" type="file" class="tb-input" required data-max-mb="10">
-                    <div id="doc-file-preview" class="tb-muted" style="font-size:0.78rem; margin-top:0.45rem;">No file chosen yet (max 10 MB)</div>
+                <div class="tb-form-group">
+                    <label for="doc-file" class="tb-label">Select File</label>
+                    <div class="tb-file-drop">
+                        <input id="doc-file" name="file" type="file" class="tb-input" required data-max-mb="10">
+                        <div id="doc-file-preview" class="tb-muted" style="font-size:0.78rem; margin-top:0.45rem;">No file chosen yet (max 10 MB)</div>
+                    </div>
                 </div>
-            </div>
 
-            <button type="submit" class="tb-btn tb-btn-primary" style="width:100%;">Upload Document</button>
-        </form>
-    </div>
+                <button type="submit" class="tb-btn tb-btn-primary" style="width:100%;">Upload Document</button>
+            </form>
+        </div>
+    @endif
 </div>
 @endsection

@@ -46,13 +46,11 @@
     @if (app()->isLocal())
         <div style="margin-top: 1.35rem; padding: 0.9rem; border-radius: 10px; background: var(--tb-surface-alt); border: 1px solid var(--tb-border); font-size: 0.8rem;">
             <div style="font-weight:700; color:var(--tb-ink-2); margin-bottom:0.45rem;">Local Demo Accounts (Password: <code>Password123!</code>)</div>
-            <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
-                <button type="button" class="tb-btn tb-btn-secondary tb-btn-sm js-demo-fill" data-email="admin@teamboard.local" data-password="Password123!">Fill Admin</button>
-                <button type="button" class="tb-btn tb-btn-secondary tb-btn-sm js-demo-fill" data-email="ops@teamboard.local" data-password="Password123!">Fill Manager</button>
-                <button type="button" class="tb-btn tb-btn-secondary tb-btn-sm js-demo-fill" data-email="employee@teamboard.local" data-password="Password123!">Fill Employee</button>
-            </div>
-            <div class="tb-muted" style="font-size:0.76rem; margin-top:0.45rem;">
-                <code>admin@teamboard.local</code> &middot; <code>employee@teamboard.local</code>
+            <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                <button type="button" class="tb-btn tb-btn-navy tb-btn-sm js-demo-fill" data-email="superadmin@teamboard.local" data-password="Password123!">Super Admin</button>
+                <button type="button" class="tb-btn tb-btn-secondary tb-btn-sm js-demo-fill" data-email="admin@teamboard.local" data-password="Password123!">Admin</button>
+                <button type="button" class="tb-btn tb-btn-secondary tb-btn-sm js-demo-fill" data-email="hr.head@teamboard.local" data-password="Password123!">Dept Head (HR)</button>
+                <button type="button" class="tb-btn tb-btn-secondary tb-btn-sm js-demo-fill" data-email="employee@teamboard.local" data-password="Password123!">Employee</button>
             </div>
         </div>
     @endif

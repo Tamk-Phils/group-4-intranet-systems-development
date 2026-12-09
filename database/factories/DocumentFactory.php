@@ -24,6 +24,7 @@ class DocumentFactory extends Factory
             'title' => fake()->sentence(4),
             'description' => fake()->sentence(12),
             'category' => fake()->randomElement(['policy', 'handbook', 'template', 'report']),
+            'visibility' => 'organization',
             'original_filename' => fake()->slug(2).'.pdf',
             'storage_path' => 'teamboard-documents/'.fake()->uuid().'.pdf',
             'mime_type' => 'application/pdf',

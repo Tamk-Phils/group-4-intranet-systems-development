@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Announcement;
 use App\Models\Department;
 use App\Models\Document;
+use App\Models\StaffRequest;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -16,16 +17,18 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database with core TeamBoard starter data.
+     * Seed the application's database with RBAC roles, permissions, and starter data.
      */
     public function run(): void
     {
+        $this->call(RbacSeeder::class);
+
         $itDept = Department::query()->firstOrCreate(
             ['code' => 'IT'],
             [
                 'name' => 'Information Technology',
                 'description' => 'Intranet infrastructure, security, and internal software support.',
-                'head_name' => 'Admin Lead',
+                'head_name' => 'Dr. Victor Udoh',
             ]
         );
 
@@ -47,18 +50,87 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        $superAdmin = User::query()->firstOrCreate(
+            ['email' => 'superadmin@teamboard.local'],
+            [
+                'employee_code' => 'EMP-0001',
+                'name' => 'Super Administrator',
+                'password' => Hash::make('Password123!'),
+                'role' => User::ROLE_SUPER_ADMIN,
+                'department_id' => $itDept->id,
+                'job_title' => 'Director of Intranet Systems',
+                'phone' => '+237 670 000 000',
+                'office_location' => 'Executive Suite - Room 301',
+                'bio' => 'Platform owner overseeing security, administrator accounts, and institutional policies.',
+                'hired_at' => '2022-01-10',
+                'is_active' => true,
+                'approval_status' => 'approved',
+                'email_verified_at' => now(),
+            ]
+        );
+
         $admin = User::query()->firstOrCreate(
             ['email' => 'admin@teamboard.local'],
             [
+                'employee_code' => 'EMP-0002',
                 'name' => 'TeamBoard Admin',
                 'password' => Hash::make('Password123!'),
-                'role' => 'admin',
+                'role' => User::ROLE_ADMIN,
                 'department_id' => $itDept->id,
+                'manager_id' => $superAdmin->id,
                 'job_title' => 'Intranet Systems Administrator',
                 'phone' => '+237 670 000 001',
                 'office_location' => 'IT Centre - Room 101',
-                'bio' => 'Lead administrator managing the TeamBoard internal portal and Supabase database.',
+                'bio' => 'Lead administrator managing daily TeamBoard operations and staff accounts.',
+                'hired_at' => '2023-03-15',
                 'is_active' => true,
+                'approval_status' => 'approved',
+                'approved_by' => $superAdmin->id,
+                'approved_at' => now(),
+                'email_verified_at' => now(),
+            ]
+        );
+
+        $opsHead = User::query()->firstOrCreate(
+            ['email' => 'ops@teamboard.local'],
+            [
+                'employee_code' => 'EMP-0003',
+                'name' => 'Daniel Ndi',
+                'password' => Hash::make('Password123!'),
+                'role' => User::ROLE_DEPARTMENT_HEAD,
+                'department_id' => $opsDept->id,
+                'manager_id' => $admin->id,
+                'job_title' => 'Operations Department Head',
+                'phone' => '+237 670 000 003',
+                'office_location' => 'Main Annex - Room 105',
+                'bio' => 'Heads internal operations, facilities coordination, and departmental requests.',
+                'hired_at' => '2023-06-01',
+                'is_active' => true,
+                'approval_status' => 'approved',
+                'approved_by' => $superAdmin->id,
+                'approved_at' => now(),
+                'email_verified_at' => now(),
+            ]
+        );
+
+        $hrHead = User::query()->firstOrCreate(
+            ['email' => 'hr.head@teamboard.local'],
+            [
+                'employee_code' => 'EMP-0004',
+                'name' => 'Grace Mbah',
+                'password' => Hash::make('Password123!'),
+                'role' => User::ROLE_DEPARTMENT_HEAD,
+                'department_id' => $hrDept->id,
+                'manager_id' => $admin->id,
+                'job_title' => 'HR Department Head',
+                'phone' => '+237 670 000 004',
+                'office_location' => 'Admin Block - Room 201',
+                'bio' => 'Heads Human Resources and approves HR departmental workflows.',
+                'hired_at' => '2023-07-12',
+                'is_active' => true,
+                'approval_status' => 'approved',
+                'approved_by' => $superAdmin->id,
+                'approved_at' => now(),
                 'email_verified_at' => now(),
             ]
         );
@@ -66,59 +138,64 @@ class DatabaseSeeder extends Seeder
         $employee = User::query()->firstOrCreate(
             ['email' => 'employee@teamboard.local'],
             [
+                'employee_code' => 'EMP-0005',
                 'name' => 'Claudine Fomba',
                 'password' => Hash::make('Password123!'),
-                'role' => 'employee',
+                'role' => User::ROLE_EMPLOYEE,
                 'department_id' => $hrDept->id,
+                'manager_id' => $hrHead->id,
                 'job_title' => 'HR Coordinator',
                 'phone' => '+237 670 000 002',
                 'office_location' => 'Admin Block - Room 204',
                 'bio' => 'Coordinates internal staff onboarding and handbook updates.',
+                'hired_at' => '2024-02-19',
                 'is_active' => true,
+                'approval_status' => 'approved',
+                'approved_by' => $admin->id,
+                'approved_at' => now(),
                 'email_verified_at' => now(),
             ]
         );
 
-        User::query()->firstOrCreate(
-            ['email' => 'ops@teamboard.local'],
-            [
-                'name' => 'Daniel Ndi',
-                'password' => Hash::make('Password123!'),
-                'role' => 'manager',
-                'department_id' => $opsDept->id,
-                'job_title' => 'Operations Manager',
-                'phone' => '+237 670 000 003',
-                'office_location' => 'Main Annex - Room 105',
-                'bio' => 'Oversees internal operations and facilities coordination.',
-                'is_active' => true,
-                'email_verified_at' => now(),
-            ]
-        );
+        // Link departments to their Department Head user accounts
+        $itDept->update(['head_user_id' => $superAdmin->id, 'head_name' => $superAdmin->name]);
+        $hrDept->update(['head_user_id' => $hrHead->id, 'head_name' => $hrHead->name]);
+        $opsDept->update(['head_user_id' => $opsHead->id, 'head_name' => $opsHead->name]);
 
         if (Announcement::query()->count() === 0) {
             Announcement::query()->create([
-                'user_id' => $admin->id,
+                'user_id' => $superAdmin->id,
                 'department_id' => null,
                 'title' => 'Welcome to TeamBoard Intranet Portal',
                 'category' => 'general',
-                'body' => 'TeamBoard is now live! Use the Employee Directory to locate colleagues, check the Notice Board for department updates, and download official policies from Shared Documents.',
+                'visibility' => 'organization',
+                'status' => 'published',
+                'body' => 'TeamBoard is now live! Use the Employee Directory to locate colleagues, check the Notice Board for department updates, submit internal requests, and access authorized documents.',
                 'is_pinned' => true,
+                'approval_status' => 'approved',
+                'approved_by' => $superAdmin->id,
+                'approved_at' => now(),
                 'published_at' => now(),
             ]);
 
             Announcement::query()->create([
-                'user_id' => $employee->id,
+                'user_id' => $hrHead->id,
                 'department_id' => $hrDept->id,
-                'title' => 'Updated Employee Onboarding Checklist',
+                'title' => 'HR Department Onboarding Review Schedule',
                 'category' => 'policy',
-                'body' => 'All new hires should review the updated intranet acceptable-use policy in the Shared Documents section within their first week.',
+                'visibility' => 'department',
+                'status' => 'published',
+                'body' => 'HR team members should verify all onboarding checklists before Friday at 15:00.',
                 'is_pinned' => false,
+                'approval_status' => 'approved',
+                'approved_by' => $admin->id,
+                'approved_at' => now(),
                 'published_at' => now()->subHours(2),
             ]);
         }
 
         if (Document::query()->count() === 0) {
-            $sampleContent = "TeamBoard Acceptable Use & Security Policy\n\n1. Never share intranet credentials.\n2. Report suspicious activity to IT Security.\n3. Verify document classification before sharing externally.\n";
+            $sampleContent = "TeamBoard Acceptable Use & Security Policy\n\n1. Never share intranet credentials.\n2. Report suspicious activity to IT Security.\n3. Respect document classification and department boundaries.\n";
             $samplePath = 'teamboard-documents/acceptable-use-policy.txt';
             Storage::disk('local')->put($samplePath, $sampleContent);
 
@@ -128,12 +205,28 @@ class DatabaseSeeder extends Seeder
                 'title' => 'Intranet Acceptable Use Policy',
                 'description' => 'Baseline security and acceptable-use guidelines for all staff.',
                 'category' => 'policy',
+                'visibility' => 'organization',
                 'original_filename' => 'acceptable-use-policy.txt',
                 'storage_path' => $samplePath,
                 'mime_type' => 'text/plain',
                 'file_size' => strlen($sampleContent),
                 'download_count' => 0,
                 'is_public_to_staff' => true,
+                'approval_status' => 'approved',
+                'approved_by' => $superAdmin->id,
+                'approved_at' => now(),
+            ]);
+        }
+
+        if (StaffRequest::query()->count() === 0) {
+            StaffRequest::query()->create([
+                'user_id' => $employee->id,
+                'department_id' => $hrDept->id,
+                'type' => 'equipment',
+                'subject' => 'External Monitor Request for Onboarding Desk',
+                'description' => 'Requesting an additional 24-inch monitor for staff onboarding intake sessions.',
+                'status' => 'pending',
+                'assigned_to' => $hrHead->id,
             ]);
         }
     }

@@ -1,0 +1,505 @@
+MASTER DEVELOPMENT PROMPT: TEAMBOARD ROLE-BASED ACCESS CONTROL AND USER WORKFLOW SYSTEM
+
+Act as a senior full-stack software architect, Laravel developer, database designer, and cybersecurity specialist.
+
+I have an existing project called TeamBoard – Internal Announcement and Employee Management System. The application is an organizational intranet designed to facilitate internal communication, employee management, announcements, document sharing, and departmental collaboration.
+
+My current problem is that the application supports multiple users, but their responsibilities, permissions, access levels, and interactions are not properly defined or enforced.
+
+Your task is to examine the existing application and implement a comprehensive Role-Based Access Control (RBAC) system with clearly defined user responsibilities and workflows.
+
+IMPORTANT: Do not immediately start rewriting the application. First inspect the existing codebase, database, authentication system, user interfaces, routes, controllers, models, and implemented features. Understand what already exists before making changes.
+
+1. USER ROLES AND RESPONSIBILITIES
+
+Implement the following four primary user roles.
+
+A. SUPER ADMINISTRATOR
+
+The Super Administrator has the highest level of authority over the entire platform.
+
+Responsibilities and permissions:
+
+	1.	Access the entire system.
+	2.	Create, edit, suspend, activate, and delete administrator accounts.
+	3.	Create and manage employee accounts.
+	4.	Assign roles and permissions.
+	5.	Create, edit, and delete departments.
+	6.	Assign department heads.
+	7.	View all registered employees.
+	8.	View all departments and organizational activities.
+	9.	Create, publish, edit, archive, and delete system-wide announcements.
+	10.	Upload, manage, and delete organizational documents.
+	11.	View system-wide reports and analytics.
+	12.	Monitor user activities and audit logs.
+	13.	View login history and account activity.
+	14.	Manage system configurations.
+	15.	Manage organizational settings.
+	16.	Control access to sensitive system functions.
+	17.	View all employee submissions and requests.
+	18.	Approve, reject, or forward submissions where applicable.
+
+The Super Administrator should have unrestricted access to administrative functionality.
+
+B. ADMINISTRATOR
+
+The Administrator manages the day-to-day operations of the intranet.
+
+Permissions:
+
+	1.	View the employee directory.
+	2.	Register new employees.
+	3.	Edit employee information.
+	4.	Activate or deactivate employee accounts, subject to Super Administrator restrictions.
+	5.	Manage departments if authorized.
+	6.	Create and publish announcements.
+	7.	Edit and archive announcements.
+	8.	Upload and manage organizational documents.
+	9.	Organize documents into categories.
+	10.	Review employee submissions.
+	11.	View employee requests.
+	12.	Generate employee and departmental reports.
+	13.	Monitor organizational communication.
+	14.	View relevant activity logs.
+
+Restrictions:
+
+	•	Cannot create or modify Super Administrator accounts.
+	•	Cannot change the Super Administrator’s role.
+	•	Cannot access restricted system configurations.
+	•	Cannot grant themselves additional privileges.
+	•	Cannot override permissions reserved for the Super Administrator.
+
+C. DEPARTMENT HEAD
+
+The Department Head is responsible for managing activities within their assigned department.
+
+Permissions:
+
+	1.	View employees belonging to their department.
+	2.	View employee profiles within their department.
+	3.	Monitor departmental activities.
+	4.	Create departmental announcements.
+	5.	Edit their own departmental announcements.
+	6.	Publish announcements to their department, subject to the configured approval workflow.
+	7.	Upload departmental documents.
+	8.	Share documents with departmental employees.
+	9.	Review submissions from employees within their department.
+	10.	Approve or reject departmental requests where authorized.
+	11.	Submit departmental reports.
+	12.	View departmental statistics.
+	13.	Communicate with employees in their department.
+
+Restrictions:
+
+	•	Cannot manage employees outside their department unless explicitly authorized.
+	•	Cannot create administrator accounts.
+	•	Cannot change user roles.
+	•	Cannot access system-wide administrative configurations.
+	•	Cannot publish system-wide announcements unless granted permission.
+	•	Cannot access confidential information belonging to other departments.
+
+D. EMPLOYEE
+
+The Employee is the standard user of the intranet.
+
+Permissions:
+
+	1.	Log in and access their personal dashboard.
+	2.	View their own profile.
+	3.	Update permitted personal information.
+	4.	View the employee directory.
+	5.	View other employees’ permitted profile information.
+	6.	View announcements published to the entire organization.
+	7.	View announcements published to their department.
+	8.	Download documents they are authorized to access.
+	9.	Upload documents when permitted.
+	10.	Submit requests to administrators or department heads.
+	11.	View the status of their submitted requests.
+	12.	Participate in authorized internal discussions.
+	13.	Receive notifications.
+	14.	Search for announcements, employees, and documents.
+	15.	View their own activity history.
+
+Restrictions:
+
+	•	Cannot create administrator accounts.
+	•	Cannot assign roles.
+	•	Cannot manage other employee accounts.
+	•	Cannot publish organization-wide announcements.
+	•	Cannot access administrative dashboards.
+	•	Cannot view confidential departmental information without authorization.
+	•	Cannot modify announcements created by other users.
+	•	Cannot access another employee’s private information.
+
+2. PERMISSION AND VISIBILITY RULES
+
+Implement strict permission-based visibility.
+
+The system must understand the difference between viewing, creating, editing, publishing, approving, deleting, and managing information.
+
+Examples:
+
+RULE 1: When the Super Administrator publishes a system-wide announcement, all employees, department heads, and administrators should be able to see it.
+
+RULE 2: When an Administrator publishes an organization-wide announcement, all authorized users should receive access to it.
+
+RULE 3: When a Department Head publishes an announcement for their department, only members of that department and authorized administrators should see it.
+
+RULE 4: When an Employee submits a request, the relevant Department Head and authorized Administrators should be able to review it.
+
+RULE 5: When an Administrator creates an employee account, the employee should be able to log in using the assigned credentials or account activation process.
+
+RULE 6: When a user is deactivated, that user must immediately lose access to protected application functions.
+
+RULE 7: When a document is uploaded, its visibility must depend on its assigned access level.
+
+RULE 8: When an announcement is edited or deleted, the system should maintain an appropriate activity record.
+
+RULE 9: Employees should never see administrative buttons, menus, or pages they are not authorized to use.
+
+RULE 10: Hiding a button is not sufficient security. All permissions must also be enforced on the server.
+
+3. ANNOUNCEMENT MANAGEMENT WORKFLOW
+
+Implement three announcement visibility levels:
+
+	•	Organization-wide: visible to all authorized users.
+	•	Department-specific: visible only to members of the selected department and authorized administrators.
+	•	Private or targeted: visible only to explicitly selected users.
+
+Each announcement should contain:
+
+	•	Title.
+	•	Description or content.
+	•	Author.
+	•	Author’s role.
+	•	Department.
+	•	Visibility level.
+	•	Publication date.
+	•	Expiration date, if applicable.
+	•	Attachment, if applicable.
+	•	Publication status.
+
+Possible statuses:
+
+	•	Draft.
+	•	Pending approval.
+	•	Published.
+	•	Archived.
+
+Implement an optional approval workflow that can be configured by the Super Administrator.
+
+For example, a Department Head may submit an announcement for approval before it becomes visible to employees.
+
+4. DOCUMENT MANAGEMENT WORKFLOW
+
+Implement document management with access restrictions.
+
+Documents should have:
+
+	•	Document title.
+	•	Description.
+	•	Category.
+	•	Uploaded by.
+	•	Department.
+	•	Upload date.
+	•	File type.
+	•	File size.
+	•	Visibility level.
+	•	Access permissions.
+
+Document visibility options:
+
+	1.	Organization-wide.
+	2.	Department-only.
+	3.	Selected users.
+	4.	Administrators-only.
+
+Employees should only be able to download documents they are authorized to access.
+
+5. EMPLOYEE MANAGEMENT
+
+Create a proper employee management module.
+
+Each employee should have:
+
+	•	Employee ID.
+	•	Full name.
+	•	Profile photograph.
+	•	Email address.
+	•	Phone number.
+	•	Department.
+	•	Job title.
+	•	Role.
+	•	Date employed.
+	•	Account status.
+	•	Reporting manager, where applicable.
+
+Administrators should be able to create and manage employee accounts.
+
+Department Heads should only manage or view employee records within their authorized departmental scope.
+
+Employees should only edit fields permitted by the system.
+
+6. NOTIFICATIONS AND COMMUNICATION
+
+Implement an internal notification system.
+
+Examples:
+
+	•	When an administrator publishes an announcement, relevant users receive notifications.
+	•	When a Department Head publishes a departmental announcement, members of that department receive notifications.
+	•	When an employee submits a request, the responsible reviewer receives a notification.
+	•	When a request is approved or rejected, the employee receives a notification.
+	•	When a new document is shared, authorized recipients receive a notification.
+
+Notifications should be accessible from a notification icon in the application interface.
+
+Users should be able to mark notifications as read and view notification history.
+
+7. DASHBOARD DIFFERENTIATION
+
+Each role must have a different dashboard based on its responsibilities.
+
+SUPER ADMIN DASHBOARD:
+
+	•	Total employees.
+	•	Total administrators.
+	•	Total departments.
+	•	Total announcements.
+	•	Total documents.
+	•	Pending requests.
+	•	Recent system activities.
+	•	User activity analytics.
+	•	System management shortcuts.
+
+ADMIN DASHBOARD:
+
+	•	Total employees.
+	•	Department overview.
+	•	Recent announcements.
+	•	Pending employee requests.
+	•	Recent document uploads.
+	•	Employee management shortcuts.
+
+DEPARTMENT HEAD DASHBOARD:
+
+	•	Department employee count.
+	•	Department announcements.
+	•	Pending departmental requests.
+	•	Department documents.
+	•	Recent departmental activities.
+
+EMPLOYEE DASHBOARD:
+
+	•	Welcome message.
+	•	Recent organization-wide announcements.
+	•	Recent departmental announcements.
+	•	Available documents.
+	•	Personal notifications.
+	•	Quick access to employee directory.
+	•	My submitted requests.
+
+Do not simply display the same dashboard to every user with different menu items. Each dashboard must provide information relevant to the user’s responsibilities.
+
+8. DATABASE AND RELATIONSHIPS
+
+Inspect the existing database before modifying it.
+
+Implement or improve the necessary database structure to support:
+
+	•	Users.
+	•	Roles.
+	•	Permissions.
+	•	Departments.
+	•	Department memberships.
+	•	Employee profiles.
+	•	Announcements.
+	•	Announcement recipients.
+	•	Documents.
+	•	Document access permissions.
+	•	Requests and submissions.
+	•	Notifications.
+	•	Activity logs.
+
+Use proper foreign keys, relationships, indexes, and database constraints.
+
+Avoid duplicating information unnecessarily.
+
+A user should have a clearly defined role and departmental relationship.
+
+Support multiple users belonging to the same department, while ensuring that departmental boundaries are respected.
+
+9. SECURITY REQUIREMENTS
+
+Implement secure authorization using Laravel’s backend architecture.
+
+Requirements:
+
+	•	Authentication middleware.
+	•	Role-based middleware.
+	•	Permission-based authorization.
+	•	Laravel policies and gates where appropriate.
+	•	Server-side permission validation.
+	•	CSRF protection.
+	•	Secure password hashing.
+	•	Input validation.
+	•	Protection against IDOR vulnerabilities.
+	•	Protection against privilege escalation.
+	•	Protection against unauthorized file access.
+	•	Secure session management.
+	•	Audit logging.
+
+Never rely exclusively on frontend restrictions.
+
+An employee must not be able to access an administrator’s route by manually entering its URL.
+
+An employee must not be able to change their role by modifying a request payload.
+
+An unauthorized user must not be able to access another department’s restricted information by changing a record ID.
+
+10. ACTIVITY LOGGING
+
+Record important activities, including:
+
+	•	User login and logout.
+	•	Account creation.
+	•	Account modification.
+	•	Role assignment.
+	•	Announcement creation and publication.
+	•	Announcement modification and deletion.
+	•	Document uploads and deletions.
+	•	Request submissions.
+	•	Request approvals and rejections.
+	•	Changes to departmental information.
+
+Activity records should include:
+
+	•	User responsible.
+	•	Action performed.
+	•	Affected resource.
+	•	Date and time.
+	•	Relevant metadata.
+
+Only authorized administrators should access the audit logs.
+
+11. USER INTERFACE REQUIREMENTS
+
+Maintain the existing design system and visual identity.
+
+Create a professional, modern organizational intranet interface.
+
+Requirements:
+
+	•	Role-specific navigation menus.
+	•	Role-specific dashboards.
+	•	Clear account identity and role indicators.
+	•	Consistent notification system.
+	•	Responsive layouts.
+	•	Accessible forms and tables.
+	•	Clear success and error messages.
+	•	Confirmation dialogs for sensitive actions.
+	•	Empty states where no information exists.
+	•	Search and filtering functionality.
+
+Do not unnecessarily redesign existing pages or remove working features.
+
+12. IMPLEMENTATION STRATEGY
+
+Follow these steps in order:
+
+PHASE 1: AUDIT
+
+Inspect the existing application.
+
+Identify:
+
+	•	Existing user roles.
+	•	Existing permissions.
+	•	Existing dashboards.
+	•	Existing database structure.
+	•	Existing authentication implementation.
+	•	Existing routes and controllers.
+	•	Existing announcement and document functionality.
+	•	Missing or incorrectly implemented access restrictions.
+
+PHASE 2: ROLE AND PERMISSION ARCHITECTURE
+
+Design a complete role-permission structure.
+
+Document exactly what each role can and cannot do.
+
+Establish which information is visible to which users.
+
+PHASE 3: DATABASE IMPLEMENTATION
+
+Create or update the database migrations, models, relationships, and seeders.
+
+Preserve existing data wherever possible.
+
+PHASE 4: BACKEND AUTHORIZATION
+
+Implement middleware, policies, gates, and server-side authorization.
+
+Ensure every protected endpoint validates the user’s permissions.
+
+PHASE 5: FRONTEND IMPLEMENTATION
+
+Implement role-specific dashboards, navigation, actions, tables, and forms.
+
+Ensure unauthorized functionality is not presented to users.
+
+PHASE 6: WORKFLOW IMPLEMENTATION
+
+Connect announcements, documents, employee management, requests, and notifications according to the defined permissions.
+
+PHASE 7: TESTING
+
+Create tests for every role.
+
+Test both authorized and unauthorized actions.
+
+Examples:
+
+	•	Can an employee access the administrator dashboard? NO.
+	•	Can an employee publish a system-wide announcement? NO.
+	•	Can a Department Head see their department’s employees? YES.
+	•	Can a Department Head access another department’s confidential records? NO.
+	•	Can an Administrator create an employee account? YES.
+	•	Can an Administrator modify the Super Administrator’s privileges? NO.
+	•	Can employees see organization-wide announcements? YES.
+	•	Can employees see announcements specifically published to their department? YES, if they belong to that department.
+
+13. FINAL EXPECTATION
+
+I want a fully functional role-based intranet system, not just a frontend demonstration.
+
+Every role must have clearly defined responsibilities.
+
+Every permission must be enforced.
+
+Every workflow must work across the different user accounts.
+
+When one user performs an action, the appropriate users should be able to see the result according to the visibility and permission rules.
+
+Do not create fake functionality or placeholder buttons.
+
+Do not destroy existing working functionality.
+
+Do not create duplicate modules unnecessarily.
+
+Do not assume that a feature exists without inspecting the code.
+
+At the end of implementation, provide:
+
+	1.	A summary of the existing problems discovered.
+	2.	A list of roles and their permissions.
+	3.	A list of files created or modified.
+	4.	Database changes made.
+	5.	Workflows implemented.
+	6.	Security improvements implemented.
+	7.	Tests performed and their results.
+	8.	Any remaining issues.
+
+PRIMARY OBJECTIVE: Make TeamBoard behave like a real organizational intranet where every user has a defined responsibility, the correct level of access, and the ability to interact with other users according to organizational rules.

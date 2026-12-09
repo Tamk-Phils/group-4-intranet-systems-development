@@ -4,9 +4,7 @@
 
 @section('content')
 @php
-    $currentScope = $document->is_public_to_staff
-        ? 'all_staff'
-        : ($document->department_id !== null ? 'department_only' : 'private');
+    $selectedUsers = old('allowed_user_ids', $document->allowedUsers->pluck('id')->all());
 @endphp
 
 <div class="tb-page-header">
@@ -51,11 +49,23 @@
         </div>
 
         <div class="tb-form-group">
-            <label for="access_scope" class="tb-label">Who Can View &amp; Download</label>
-            <select id="access_scope" name="access_scope" class="tb-select" required>
-                <option value="all_staff" @selected(old('access_scope', $currentScope) === 'all_staff')>All Staff (Public within Intranet)</option>
-                <option value="department_only" @selected(old('access_scope', $currentScope) === 'department_only')>Department Only (Restricted to selected department)</option>
-                <option value="private" @selected(old('access_scope', $currentScope) === 'private')>Private (Uploader &amp; Admins only)</option>
+            <label for="visibility" class="tb-label">Visibility Level</label>
+            <select id="visibility" name="visibility" class="tb-select" required>
+                <option value="organization" @selected(old('visibility', $document->visibility) === 'organization')>Organization-Wide</option>
+                <option value="department" @selected(old('visibility', $document->visibility) === 'department')>Department-Only</option>
+                <option value="selected_users" @selected(old('visibility', $document->visibility) === 'selected_users')>Selected Users Only</option>
+                @if (auth()->user()->isAdmin())
+                    <option value="admins_only" @selected(old('visibility', $document->visibility) === 'admins_only')>Administrators Only</option>
+                @endif
+            </select>
+        </div>
+
+        <div class="tb-form-group">
+            <label for="allowed_user_ids" class="tb-label">Selected Users (if Selected Users Only)</label>
+            <select id="allowed_user_ids" name="allowed_user_ids[]" class="tb-select" multiple size="4">
+                @foreach ($staffUsers as $staff)
+                    <option value="{{ $staff->id }}" @selected(in_array($staff->id, $selectedUsers))>{{ $staff->name }}</option>
+                @endforeach
             </select>
         </div>
 

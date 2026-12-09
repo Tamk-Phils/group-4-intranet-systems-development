@@ -17,11 +17,7 @@ class EmployeeUpdateRequest extends FormRequest
         /** @var User|null $target */
         $target = $this->route('employee');
 
-        if ($actor === null || $target === null) {
-            return false;
-        }
-
-        return $actor->isAdmin() || $actor->id === $target->id;
+        return $actor !== null && $target !== null && $actor->can('update', $target);
     }
 
     /**
@@ -31,24 +27,44 @@ class EmployeeUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
+        $actor = $this->user();
         /** @var User|null $target */
         $target = $this->route('employee');
-        $isAdmin = $this->user()?->isAdmin() ?? false;
 
         $rules = [
-            'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($target?->id)],
-            'job_title' => ['nullable', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:40'],
             'office_location' => ['nullable', 'string', 'max:120'],
             'bio' => ['nullable', 'string', 'max:1000'],
+            'avatar' => ['nullable', 'image', 'max:2048'],
             'password' => ['nullable', 'string', 'min:8'],
         ];
 
-        if ($isAdmin) {
-            $rules['role'] = ['sometimes', Rule::in(['admin', 'manager', 'employee'])];
+        // Department Heads & Admins can edit directory fields for scoped staff
+        if ($actor?->isManagerOrAdmin()) {
+            $rules['name'] = ['required', 'string', 'max:120'];
+            $rules['email'] = ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($target?->id)];
+            $rules['job_title'] = ['nullable', 'string', 'max:120'];
+        } else {
+            // Standard employee updates permitted personal contact/bio/avatar/password fields
+            $rules['name'] = ['sometimes', 'string', 'max:120'];
+        }
+
+        if ($actor?->isAdmin()) {
+            $rules['employee_code'] = ['nullable', 'string', 'max:30', Rule::unique('users', 'employee_code')->ignore($target?->id)];
             $rules['department_id'] = ['nullable', 'integer', 'exists:departments,id'];
-            $rules['is_active'] = ['sometimes', 'boolean'];
+            $rules['manager_id'] = ['nullable', 'integer', 'exists:users,id'];
+            $rules['hired_at'] = ['nullable', 'date'];
+
+            if ($target !== null && $actor->can('manageStatus', $target)) {
+                $rules['is_active'] = ['sometimes', 'boolean'];
+            }
+
+            if ($target !== null && $actor->can('assignRole', $target)) {
+                $allowedRoles = $actor->isSuperAdmin()
+                    ? [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN, User::ROLE_DEPARTMENT_HEAD, User::ROLE_EMPLOYEE]
+                    : [User::ROLE_DEPARTMENT_HEAD, User::ROLE_EMPLOYEE];
+                $rules['role'] = ['sometimes', Rule::in($allowedRoles)];
+            }
         }
 
         return $rules;
