@@ -541,4 +541,107 @@
 
         setInterval(refreshLiveAdmin, 5000);
     }
+
+    // 9. Command Palette (⌘K / Ctrl+K)
+    const cmdBackdrop = document.getElementById('cmd-palette-backdrop');
+    const cmdInput = document.getElementById('cmd-palette-input');
+    const cmdOpenBtn = document.getElementById('cmd-palette-trigger');
+    const cmdItems = cmdBackdrop ? Array.from(cmdBackdrop.querySelectorAll('.tb-cmd-item')) : [];
+
+    function openCmdPalette() {
+        if (!cmdBackdrop) {
+            return;
+        }
+        cmdBackdrop.classList.add('is-open');
+        if (cmdInput) {
+            cmdInput.value = '';
+            filterCmdItems('');
+            setTimeout(function () {
+                cmdInput.focus();
+            }, 30);
+        }
+    }
+
+    function closeCmdPalette() {
+        if (cmdBackdrop) {
+            cmdBackdrop.classList.remove('is-open');
+        }
+    }
+
+    function filterCmdItems(query) {
+        const q = (query || '').trim().toLowerCase();
+        cmdItems.forEach(function (item) {
+            const label = (item.textContent || '').toLowerCase();
+            item.style.display = q === '' || label.includes(q) ? 'flex' : 'none';
+        });
+    }
+
+    if (cmdOpenBtn) {
+        cmdOpenBtn.addEventListener('click', openCmdPalette);
+    }
+
+    if (cmdBackdrop) {
+        cmdBackdrop.addEventListener('click', function (event) {
+            if (event.target === cmdBackdrop) {
+                closeCmdPalette();
+            }
+        });
+    }
+
+    if (cmdInput) {
+        cmdInput.addEventListener('input', function () {
+            filterCmdItems(cmdInput.value);
+        });
+    }
+
+    document.addEventListener('keydown', function (event) {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+            event.preventDefault();
+            if (cmdBackdrop && cmdBackdrop.classList.contains('is-open')) {
+                closeCmdPalette();
+            } else {
+                openCmdPalette();
+            }
+        } else if (event.key === 'Escape') {
+            closeCmdPalette();
+        }
+    });
+
+    // 10. Shadcn-style Tabs (used in Admin Control Center)
+    document.querySelectorAll('[data-tb-tabs]').forEach(function (tabsRoot) {
+        const buttons = tabsRoot.querySelectorAll('[data-tab-target]');
+        const panels = document.querySelectorAll('[data-tab-panel]');
+
+        buttons.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const target = btn.getAttribute('data-tab-target');
+                buttons.forEach(function (b) { b.classList.remove('active'); });
+                panels.forEach(function (p) {
+                    p.classList.toggle('active', p.getAttribute('data-tab-panel') === target);
+                });
+                btn.classList.add('active');
+            });
+        });
+    });
+
+    // 11. Employee Directory Table / Grid View Switcher
+    const viewTableBtn = document.getElementById('dir-view-table-btn');
+    const viewGridBtn = document.getElementById('dir-view-grid-btn');
+    const dirTable = document.getElementById('dir-table-view');
+    const dirGrid = document.getElementById('dir-grid-view');
+
+    if (viewTableBtn && viewGridBtn && dirTable && dirGrid) {
+        viewTableBtn.addEventListener('click', function () {
+            dirTable.classList.remove('is-hidden');
+            dirGrid.classList.remove('is-active');
+            viewTableBtn.classList.add('active');
+            viewGridBtn.classList.remove('active');
+        });
+        viewGridBtn.addEventListener('click', function () {
+            dirTable.classList.add('is-hidden');
+            dirGrid.classList.add('is-active');
+            viewGridBtn.classList.add('active');
+            viewTableBtn.classList.remove('active');
+        });
+    }
 })();

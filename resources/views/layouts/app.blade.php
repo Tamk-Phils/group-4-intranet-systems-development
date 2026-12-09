@@ -13,7 +13,7 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/teamboard.css') }}">
 
     @if (file_exists(public_path('css/accessibility.css')))
@@ -50,6 +50,14 @@
                         <span class="tb-brand-sub">{{ $orgName }}</span>
                     </span>
                 </a>
+
+                <button id="cmd-palette-trigger" type="button" class="tb-sidebar-cmd" aria-label="Open quick command menu">
+                    <span style="display:inline-flex; align-items:center; gap:0.45rem;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <span>Quick jump...</span>
+                    </span>
+                    <kbd>Ctrl K</kbd>
+                </button>
 
                 <nav class="tb-sidebar-nav" aria-label="Main navigation">
                     <div class="tb-nav-group-label">Workspace</div>
@@ -152,15 +160,34 @@
             </aside>
 
             <div class="tb-main-column">
+                @php
+                    $pageSection = match (true) {
+                        request()->routeIs('admin.*') => 'Administration',
+                        request()->routeIs('employees.*') => 'Employee Directory',
+                        request()->routeIs('departments.*') => 'Departments',
+                        request()->routeIs('announcements.*') => 'Notice Board',
+                        request()->routeIs('documents.*') => 'Shared Documents',
+                        request()->routeIs('requests.*') => 'Staff Requests',
+                        request()->routeIs('notifications.*') => 'Notifications',
+                        request()->routeIs('activity.*') => 'Activity Logs',
+                        default => 'Dashboard',
+                    };
+                @endphp
                 <header class="tb-topbar navbar" role="banner">
                     <div class="tb-topbar-left">
                         <button id="sidebar-toggle" type="button" class="tb-menu-btn" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="app-sidebar">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
                         </button>
 
+                        <div class="tb-breadcrumb" aria-label="Breadcrumb">
+                            <span>TeamBoard</span>
+                            <span>/</span>
+                            <strong>{{ $pageSection }}</strong>
+                        </div>
+
                         <form method="GET" action="{{ route('employees.index') }}" class="tb-quick-search" role="search">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                            <input type="search" name="q" value="{{ request('q') }}" placeholder="Quick search staff directory..." aria-label="Quick search staff directory">
+                            <input type="search" name="q" value="{{ request('q') }}" placeholder="Search staff directory..." aria-label="Quick search staff directory">
                         </form>
                     </div>
 
@@ -227,6 +254,34 @@
                         </span>
                     </div>
                 </footer>
+            </div>
+        </div>
+
+        {{-- Command Palette (⌘K / Ctrl+K) --}}
+        <div id="cmd-palette-backdrop" class="tb-cmd-backdrop" role="dialog" aria-modal="true" aria-label="Quick navigation command menu">
+            <div class="tb-cmd-dialog">
+                <div class="tb-cmd-input-wrap">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input id="cmd-palette-input" type="search" placeholder="Jump to a module or action..." autocomplete="off">
+                    <kbd>Esc</kbd>
+                </div>
+                <div class="tb-cmd-list">
+                    <a href="{{ route('dashboard') }}" class="tb-cmd-item"><span>Dashboard</span><span class="tb-muted">Home</span></a>
+                    <a href="{{ route('employees.index') }}" class="tb-cmd-item"><span>Employee Directory</span><span class="tb-muted">People</span></a>
+                    <a href="{{ route('departments.index') }}" class="tb-cmd-item"><span>Departments</span><span class="tb-muted">Org</span></a>
+                    <a href="{{ route('announcements.index') }}" class="tb-cmd-item"><span>Notice Board</span><span class="tb-muted">Comms</span></a>
+                    <a href="{{ route('documents.index') }}" class="tb-cmd-item"><span>Shared Documents</span><span class="tb-muted">Files</span></a>
+                    <a href="{{ route('requests.index') }}" class="tb-cmd-item"><span>Staff Requests</span><span class="tb-muted">Workflow</span></a>
+                    <a href="{{ route('requests.create') }}" class="tb-cmd-item"><span>+ Submit New Request</span><span class="tb-muted">Action</span></a>
+                    @can('create', \App\Models\Announcement::class)
+                        <a href="{{ route('announcements.create') }}" class="tb-cmd-item"><span>+ Post New Announcement</span><span class="tb-muted">Action</span></a>
+                    @endcan
+                    <a href="{{ route('notifications.index') }}" class="tb-cmd-item"><span>Notifications ({{ $unreadNotifications }})</span><span class="tb-muted">Inbox</span></a>
+                    <a href="{{ route('activity.index') }}" class="tb-cmd-item"><span>Activity &amp; Audit Logs</span><span class="tb-muted">History</span></a>
+                    @if ($currentUser->isAdmin())
+                        <a href="{{ route('admin.index') }}" class="tb-cmd-item"><span>{{ $currentUser->isSuperAdmin() ? 'Super Admin Console' : 'Admin Control Center' }}</span><span class="tb-muted">Admin</span></a>
+                    @endif
+                </div>
             </div>
         </div>
     @else
