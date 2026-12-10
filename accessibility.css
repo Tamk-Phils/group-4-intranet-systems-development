@@ -1,0 +1,290 @@
+/*
+ * TeamBoard accessibility enhancements
+ * Member 3 — feature/member3-ux-wcag
+ *
+ * These styles supplement public/css/teamboard.css without changing the
+ * existing design tokens or component markup.
+ */
+
+/* Keep keyboard focus visible against both light and dark surfaces. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 3px;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
+    outline: none;
+}
+
+/* A predictable, keyboard-first skip link for screen-reader and keyboard users. */
+.skip-link {
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+}
+
+.skip-link:focus {
+    clip: auto;
+    clip-path: none;
+    height: auto;
+    left: 1rem;
+    overflow: visible;
+    padding: 0.75rem 1rem;
+    top: 1rem;
+    width: auto;
+    z-index: 1000;
+}
+
+/* Useful when content is announced by assistive technology but not shown visually. */
+.tb-visually-hidden {
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+}
+
+/* Help users identify links without relying on colour alone. */
+.tb-main a:not(.tb-btn):not(.tb-nav-link) {
+    text-decoration-thickness: 0.1em;
+    text-underline-offset: 0.15em;
+}
+
+/* Keep controls comfortable to activate on touchscreens. */
+.tb-btn,
+.tb-nav-link,
+.tb-input,
+.tb-select,
+.tb-textarea,
+button,
+input,
+select,
+textarea {
+    min-height: 2.75rem;
+}
+
+/* Intranet Guide layout and content styles. */
+.tb-guide-header {
+    align-items: flex-start;
+}
+
+.tb-guide-kicker {
+    color: var(--tb-primary);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    margin: 0 0 0.3rem;
+    text-transform: uppercase;
+}
+
+.tb-guide-contents {
+    margin-bottom: 1.25rem;
+}
+
+.tb-guide-section-title {
+    font-size: 1rem;
+    margin: 0 0 0.65rem;
+}
+
+.tb-guide-contents-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 1.5rem;
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.tb-guide-contents-list a {
+    font-weight: 600;
+}
+
+.tb-guide-layout {
+    align-items: start;
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 290px);
+}
+
+.tb-guide-main {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.tb-guide-section {
+    position: relative;
+}
+
+.tb-guide-section h2,
+.tb-guide-aside h2 {
+    font-size: 1.2rem;
+    margin: 0 0 0.65rem;
+}
+
+.tb-guide-section p,
+.tb-guide-aside p {
+    max-width: 72ch;
+}
+
+.tb-guide-number {
+    color: var(--tb-primary);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    margin: 0 0 0.35rem !important;
+}
+
+.tb-guide-steps,
+.tb-guide-checklist,
+.tb-guide-aside ul {
+    display: grid;
+    gap: 0.55rem;
+    margin: 1rem 0 0;
+    padding-left: 1.35rem;
+}
+
+.tb-guide-feature-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tb-guide-feature-grid article {
+    border-left: 3px solid #bfdbfe;
+    padding-left: 0.85rem;
+}
+
+.tb-guide-feature-grid h3 {
+    font-size: 1rem;
+    margin: 0 0 0.35rem;
+}
+
+.tb-guide-feature-grid p {
+    font-size: 0.92rem;
+    margin: 0 0 0.55rem;
+}
+
+.tb-guide-definitions {
+    display: grid;
+    gap: 0.85rem;
+    margin: 1rem 0 0;
+}
+
+.tb-guide-definitions dt {
+    font-weight: 700;
+}
+
+.tb-guide-definitions dd {
+    color: var(--tb-muted);
+    margin: 0.2rem 0 0;
+}
+
+.tb-guide-aside {
+    position: sticky;
+    top: 1rem;
+}
+
+.tb-guide-aside .tb-btn {
+    margin-top: 1rem;
+    width: 100%;
+}
+
+kbd {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 0.85em;
+    padding: 0.08rem 0.35rem;
+}
+
+/* Respect users who ask the operating system to reduce animation. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* Increase reading comfort at narrow widths and prevent horizontal overflow. */
+@media (max-width: 700px) {
+    .tb-container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .tb-nav-inner,
+    .tb-user-bar {
+        align-items: stretch;
+    }
+
+    .tb-nav-links {
+        width: 100%;
+    }
+
+    .tb-nav-link {
+        flex: 1 1 auto;
+        text-align: center;
+    }
+
+    .tb-table-wrap {
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .tb-guide-layout,
+    .tb-guide-feature-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .tb-guide-aside {
+        position: static;
+    }
+}
+
+/* Provide a useful fallback for users who enable Windows High Contrast mode. */
+@media (forced-colors: active) {
+    .tb-card,
+    .tb-input,
+    .tb-select,
+    .tb-textarea,
+    .tb-btn,
+    .tb-badge {
+        border: 1px solid ButtonText;
+    }
+
+    .tb-btn-primary,
+    .tb-btn-danger,
+    .tb-btn-secondary,
+    .tb-badge,
+    .tb-badge-blue,
+    .tb-badge-green,
+    .tb-badge-red,
+    .tb-badge-amber {
+        background: ButtonFace;
+        color: ButtonText;
+    }
+
+    .tb-nav-link:hover,
+    .tb-nav-link.active {
+        forced-color-adjust: none;
+        background: Highlight;
+        color: HighlightText;
+    }
+}
+
+/* Ensure text remains readable if a user increases page zoom substantially. */
+@media (min-resolution: 192dpi) {
+    body {
+        line-height: 1.6;
+    }
+}
