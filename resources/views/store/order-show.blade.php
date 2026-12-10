@@ -41,17 +41,17 @@
                     <tr>
                         <td><code>{{ $line->item_sku }}</code></td>
                         <td><strong>{{ $line->item_name }}</strong></td>
-                        <td>${{ number_format($line->unit_price_cents / 100, 2) }}</td>
+                        <td>{{ \App\Models\StoreOrder::formatFcfa($line->unit_price_cents) }}</td>
                         <td>{{ $line->quantity }}</td>
-                        <td><strong>${{ number_format($line->line_total_cents / 100, 2) }}</strong></td>
+                        <td><strong>{{ \App\Models\StoreOrder::formatFcfa($line->line_total_cents) }}</strong></td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
 
         <div style="padding:1rem 1.25rem; border-top:1px solid var(--tb-border); display:flex; flex-direction:column; gap:0.3rem; align-items:flex-end;">
-            <div class="tb-muted">Subtotal: <strong>${{ number_format($order->subtotal_cents / 100, 2) }}</strong></div>
-            <div class="tb-muted">Handling Fee: <strong>${{ number_format($order->service_fee_cents / 100, 2) }}</strong></div>
+            <div class="tb-muted">Subtotal: <strong>{{ \App\Models\StoreOrder::formatFcfa($order->subtotal_cents) }}</strong></div>
+            <div class="tb-muted">Handling Fee: <strong>{{ \App\Models\StoreOrder::formatFcfa($order->service_fee_cents) }}</strong></div>
             <div style="font-size:1.15rem; color:var(--tb-navy);">Grand Total: <strong>{{ $order->formattedTotal() }}</strong></div>
         </div>
     </section>

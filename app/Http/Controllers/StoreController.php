@@ -368,21 +368,19 @@ class StoreController extends Controller
         $this->authorize('create', StoreItem::class);
 
         $validated = $request->validate([
-            'sku' => ['required', 'string', 'max:40', 'unique:store_items,sku'],
             'name' => ['required', 'string', 'max:140'],
             'category' => ['required', 'string', Rule::in(StoreItem::CATEGORIES)],
-            'price_dollars' => ['required', 'numeric', 'min:0.5', 'max:25000'],
+            'price_fcfa' => ['required', 'integer', 'min:100', 'max:25000000'],
             'stock' => ['required', 'integer', 'min:0', 'max:10000'],
             'department_id' => ['nullable', 'exists:departments,id'],
             'description' => ['nullable', 'string', 'max:1000'],
         ]);
 
         $item = StoreItem::query()->create([
-            'sku' => strtoupper(trim($validated['sku'])),
             'name' => trim($validated['name']),
             'category' => $validated['category'],
             'description' => $validated['description'] ?? null,
-            'price_cents' => (int) round(((float) $validated['price_dollars']) * 100),
+            'price_cents' => (int) $validated['price_fcfa'],
             'stock' => (int) $validated['stock'],
             'is_active' => true,
             'department_id' => $validated['department_id'] ?: null,

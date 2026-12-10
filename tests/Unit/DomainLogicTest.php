@@ -39,25 +39,25 @@ class DomainLogicTest extends TestCase
     public function test_store_item_pricing_and_formatting(): void
     {
         $item = new StoreItem([
-            'price_cents' => 4500,
+            'price_cents' => 25000,
         ]);
 
-        $this->assertSame('$45.00', $item->formattedPrice());
-        $this->assertSame(13500, $item->calculateLineTotalCents(3));
+        $this->assertSame('25,000 FCFA', $item->formattedPrice());
+        $this->assertSame(75000, $item->calculateLineTotalCents(3));
         $this->assertSame(0, $item->calculateLineTotalCents(-2));
     }
 
     public function test_store_order_calculates_subtotal_capped_fee_and_total(): void
     {
-        $standardTotals = StoreOrder::calculateTotalsFromLines([4500, 3500]);
-        $this->assertSame(8000, $standardTotals['subtotal_cents']);
-        $this->assertSame(160, $standardTotals['service_fee_cents']);
-        $this->assertSame(8160, $standardTotals['total_cents']);
+        $standardTotals = StoreOrder::calculateTotalsFromLines([25000, 15000]);
+        $this->assertSame(40000, $standardTotals['subtotal_cents']);
+        $this->assertSame(800, $standardTotals['service_fee_cents']);
+        $this->assertSame(40800, $standardTotals['total_cents']);
 
-        $cappedTotals = StoreOrder::calculateTotalsFromLines([200000]);
-        $this->assertSame(200000, $cappedTotals['subtotal_cents']);
-        $this->assertSame(2500, $cappedTotals['service_fee_cents']);
-        $this->assertSame(202500, $cappedTotals['total_cents']);
+        $cappedTotals = StoreOrder::calculateTotalsFromLines([1000000]);
+        $this->assertSame(1000000, $cappedTotals['subtotal_cents']);
+        $this->assertSame(15000, $cappedTotals['service_fee_cents']);
+        $this->assertSame(1015000, $cappedTotals['total_cents']);
 
         $emptyTotals = StoreOrder::calculateTotalsFromLines([]);
         $this->assertSame(0, $emptyTotals['total_cents']);

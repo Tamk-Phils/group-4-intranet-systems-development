@@ -153,7 +153,7 @@
                 <div style="padding:0.65rem 0; border-bottom:1px solid var(--tb-border); display:flex; flex-direction:column; gap:0.35rem;">
                     <div style="display:flex; justify-content:space-between; gap:0.5rem;">
                         <strong style="font-size:13.5px;">{{ $cItem->name }}</strong>
-                        <span style="font-weight:600;">${{ number_format($line['line_total_cents'] / 100, 2) }}</span>
+                        <span style="font-weight:600;">{{ \App\Models\StoreOrder::formatFcfa($line['line_total_cents']) }}</span>
                     </div>
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
                         <span class="tb-muted" style="font-size:12px;">{{ $cItem->formattedPrice() }} each</span>
@@ -173,15 +173,15 @@
                 <div style="padding:0.75rem 0; display:flex; flex-direction:column; gap:0.3rem; font-size:13px;">
                     <div style="display:flex; justify-content:space-between;">
                         <span class="tb-muted">Subtotal</span>
-                        <span>${{ number_format($cartTotals['subtotal_cents'] / 100, 2) }}</span>
+                        <span>{{ \App\Models\StoreOrder::formatFcfa($cartTotals['subtotal_cents']) }}</span>
                     </div>
                     <div style="display:flex; justify-content:space-between;">
-                        <span class="tb-muted">Handling Fee (2%, cap $25)</span>
-                        <span>${{ number_format($cartTotals['service_fee_cents'] / 100, 2) }}</span>
+                        <span class="tb-muted">Handling Fee (2%, cap 15,000 FCFA)</span>
+                        <span>{{ \App\Models\StoreOrder::formatFcfa($cartTotals['service_fee_cents']) }}</span>
                     </div>
                     <div style="display:flex; justify-content:space-between; font-size:15px; padding-top:0.35rem; border-top:1px solid var(--tb-border);">
                         <strong>Total</strong>
-                        <strong>${{ number_format($cartTotals['total_cents'] / 100, 2) }}</strong>
+                        <strong>{{ \App\Models\StoreOrder::formatFcfa($cartTotals['total_cents']) }}</strong>
                     </div>
                 </div>
 
@@ -212,8 +212,10 @@
                 <form method="POST" action="{{ route('store.items.store') }}" data-validate="true" style="display:flex; flex-direction:column; gap:0.65rem;">
                     @csrf
                     <div>
-                        <label for="item_sku" class="tb-label">SKU Code</label>
-                        <input id="item_sku" name="sku" type="text" class="tb-input" placeholder="e.g. TB-HW-199" required>
+                        <label class="tb-label">SKU Code</label>
+                        <div class="tb-input" style="display:flex; align-items:center; background:var(--tb-surface-alt); color:var(--tb-muted);">
+                            Generated automatically from the category
+                        </div>
                     </div>
                     <div>
                         <label for="item_name" class="tb-label">Product Name</label>
@@ -240,8 +242,8 @@
                     </div>
                     <div class="tb-grid tb-grid-2">
                         <div>
-                            <label for="item_price" class="tb-label">Unit Price ($)</label>
-                            <input id="item_price" name="price_dollars" type="number" step="0.01" min="0.50" class="tb-input" placeholder="25.00" required>
+                            <label for="item_price" class="tb-label">Unit Price (FCFA)</label>
+                            <input id="item_price" name="price_fcfa" type="number" step="50" min="100" class="tb-input" placeholder="15000" required>
                         </div>
                         <div>
                             <label for="item_stock" class="tb-label">Initial Stock</label>

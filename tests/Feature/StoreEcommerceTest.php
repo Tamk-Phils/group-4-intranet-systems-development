@@ -71,10 +71,9 @@ class StoreEcommerceTest extends TestCase
         // Employee cannot create catalog products
         $this->actingAs($employee)
             ->post(route('store.items.store'), [
-                'sku' => 'TB-UNAUTH',
                 'name' => 'Blocked Item',
                 'category' => 'Hardware',
-                'price_dollars' => 15,
+                'price_fcfa' => 15000,
                 'stock' => 5,
             ])
             ->assertForbidden();
@@ -82,16 +81,17 @@ class StoreEcommerceTest extends TestCase
         // Admin creates catalog product
         $this->actingAs($admin)
             ->post(route('store.items.store'), [
-                'sku' => 'TB-ADM-99',
                 'name' => 'Security Privacy Filter',
                 'category' => 'Accessories',
-                'price_dollars' => 30,
+                'price_fcfa' => 30000,
                 'stock' => 5,
                 'department_id' => $dept->id,
             ])
             ->assertRedirect();
 
-        $createdItem = StoreItem::query()->where('sku', 'TB-ADM-99')->firstOrFail();
+        $createdItem = StoreItem::query()->where('name', 'Security Privacy Filter')->firstOrFail();
+
+        $this->assertMatchesRegularExpression('/^TB-ACC-\d{3,}$/', $createdItem->sku);
 
         $this->actingAs($employee)
             ->post(route('store.cart.add', $createdItem), ['quantity' => 3]);

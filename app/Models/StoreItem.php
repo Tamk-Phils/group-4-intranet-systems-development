@@ -81,10 +81,52 @@ class StoreItem extends Model
     }
 
     /**
-     * Format price cents into a human-readable currency string.
+     * Format the unit price in FCFA.
      */
     public function formattedPrice(): string
     {
-        return '$'.number_format($this->price_cents / 100, 2);
+        return number_format($this->price_cents, 0).' FCFA';
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (StoreItem $item): void {
+            if (blank($item->sku)) {
+                $item->sku = static::generateSku($item->category);
+            }
+        });
+    }
+
+    public static function generateSku(?string $category): string
+    {
+        $prefixes = [
+            'Hardware' => 'HW',
+            'Apparel' => 'APP',
+            'Stationery' => 'STN',
+            'Software' => 'SW',
+            'Accessories' => 'ACC',
+        ];
+
+        $categoryPrefix = $prefixes[$category] ?? 'GEN';
+        $skuPrefix = 'TB-'.$categoryPrefix.'-';
+
+        $usedNumbers = static::query()
+            ->where('sku', 'like', $skuPrefix.'%')
+            ->pluck('sku')
+            ->map(function (string $sku) use ($skuPrefix): ?int {
+                $suffix = substr($sku, strlen($skuPrefix));
+
+                return ctype_digit($suffix) ? (int) $suffix : null;
+            })
+            ->filter()
+            ->all();
+
+        $nextNumber = $usedNumbers === [] ? 101 : max($usedNumbers) + 1;
+
+        do {
+            $sku = $skuPrefix.str_pad((string) $nextNumber++, 3, '0', STR_PAD_LEFT);
+        } while (static::query()->where('sku', $sku)->exists());
+
+        return $sku;
     }
 }

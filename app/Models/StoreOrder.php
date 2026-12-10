@@ -97,7 +97,7 @@ class StoreOrder extends Model
     }
 
     /**
-     * Compute canonical subtotal, handling fee (2% capped at $25), and grand total in cents.
+     * Compute canonical subtotal, handling fee (2% capped at 15,000 FCFA), and grand total in FCFA.
      *
      * @param  list<int>  $lineTotalsCents
      * @return array{subtotal_cents: int, service_fee_cents: int, total_cents: int}
@@ -105,7 +105,7 @@ class StoreOrder extends Model
     public static function calculateTotalsFromLines(array $lineTotalsCents): array
     {
         $subtotal = array_sum(array_map(fn (int $val): int => max(0, $val), $lineTotalsCents));
-        $serviceFee = $subtotal > 0 ? min(2500, (int) round($subtotal * 0.02)) : 0;
+        $serviceFee = $subtotal > 0 ? min(15000, (int) round($subtotal * 0.02)) : 0;
 
         return [
             'subtotal_cents' => $subtotal,
@@ -115,10 +115,18 @@ class StoreOrder extends Model
     }
 
     /**
-     * Format the order grand total as USD.
+     * Format an integer FCFA amount cleanly.
+     */
+    public static function formatFcfa(int $amount): string
+    {
+        return number_format($amount, 0).' FCFA';
+    }
+
+    /**
+     * Format the order grand total in FCFA.
      */
     public function formattedTotal(): string
     {
-        return '$'.number_format($this->total_cents / 100, 2);
+        return self::formatFcfa($this->total_cents);
     }
 }
