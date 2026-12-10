@@ -25,6 +25,11 @@
     @endif
 </head>
 <body>
+    <div id="tb-loading-overlay" class="tb-loading-overlay is-visible" role="status" aria-live="polite" aria-label="Loading">
+        <div class="tb-loading-spinner" aria-hidden="true"></div>
+        <span>Loading&hellip;</span>
+    </div>
+
     <a href="#main-content" class="skip-link">Skip to main content</a>
 
     @auth

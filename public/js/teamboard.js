@@ -28,6 +28,30 @@
         }
     }
 
+    function showLoadingOverlay() {
+        const overlay = document.getElementById('tb-loading-overlay');
+        if (overlay) {
+            overlay.classList.add('is-visible');
+        }
+    }
+
+    function hideLoadingOverlay() {
+        const overlay = document.getElementById('tb-loading-overlay');
+        if (overlay) {
+            overlay.classList.remove('is-visible');
+        }
+    }
+
+    window.addEventListener('load', function () {
+        window.setTimeout(hideLoadingOverlay, 180);
+    });
+
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) {
+            hideLoadingOverlay();
+        }
+    });
+
     // 1. Mobile sidebar drawer toggle
     const sidebar = document.getElementById('app-sidebar');
     const sidebarToggle = document.getElementById('sidebar-toggle');
@@ -168,6 +192,27 @@
 
             if (!valid) {
                 event.preventDefault();
+            } else {
+                showLoadingOverlay();
+                const submitButton = event.submitter;
+                if (submitButton) {
+                    submitButton.classList.add('is-loading');
+                    submitButton.disabled = true;
+                }
+            }
+        });
+    });
+
+    document.querySelectorAll('a[href]').forEach(function (link) {
+        link.addEventListener('click', function (event) {
+            const href = link.getAttribute('href');
+            if (!href || href.startsWith('#') || link.target === '_blank' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+                return;
+            }
+
+            const url = new URL(href, window.location.href);
+            if (url.origin === window.location.origin) {
+                showLoadingOverlay();
             }
         });
     });
